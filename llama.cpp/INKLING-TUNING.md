@@ -79,6 +79,8 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | small-token controller kernels (weights read once for all tokens) | pp4 290 -> 287 | the controller is latency-bound (two ~6 us kernels), not bandwidth-bound |
 | PDL (programmatic dependent launch) | n/a | Hopper (sm_90) and later only; the 4090 is sm_89 |
 | skip graph nodes with no elements (the recurrent-state fill, empty in a decode step: 48 launches per graph) | pp4 293.4 -> 293.0 | an empty kernel costs nothing measurable inside a CUDA graph; the ~5 us per small kernel is its work and memory latency, not the launch. Patch: `~/work/inkling-tune/zero_rejected_patch.py` |
+| depth mix split over 8 channel blocks per token for <= 8 tokens (partial dots exchanged through global memory, one kernel) | pp4 293.8 -> 294.5, pp2048 unchanged; KLD ub4 0.00189 | the kernel ran (80 per graph) but the verify time did not move: the 0.97 ms that leaving the mixes out saves is not their parallelism. Patch: `~/work/inkling-tune/dmwide_rejected_patch.py` |
+| subsystem left out of a 4-token graph (pp4 at depth 1024, 293.8 tok/s whole) | MoE out 517 (-5.9 ms), controller out 317.6 (-1.05 ms), depth mixes out 314 (-0.97 ms); attention out and convolutions out break the graph | measurement, not a change: where the verify time sits |
 
 ### 2026-11-27..28 (prefill kernels)
 
