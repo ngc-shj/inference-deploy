@@ -25,7 +25,7 @@ spec-draft-n-ubatch = 2048
 load-mode = none
 ```
 
-`load-mode = none` (from 7995b0f2d on; not yet run at 120k) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
+`load-mode = none` (from 7995b0f2d on; router check on the fork build: VRAM 23896 -> 24054 MiB after 120k as before, pp 120k 8243, 2k 8154, generation 163-169, no CUDA errors) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
 
 VRAM: 23.9 GB at start, up to 24.07 GB after a 120k prompt. On this card a full VRAM shows up as an illegal memory access, not an out-of-memory error; anything that adds more than ~100 MB needs a 120k run before it is kept.
 
