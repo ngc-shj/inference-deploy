@@ -1,0 +1,120 @@
+# Inkling 2 Mini on ul9c: tuning log
+
+Inkling 2 Mini (UD-Q4_K_XL, 16.4 GiB) with the DSpark draft (Q8_0), served by llama-server on ul9c: WSL2, one RTX 4090 24 GB on an eGPU link (UUID GPU-848cdd43-17a2-335a-81c4-c2b26738055e), driver 610.47. Private fork `inkling-exp2` of llama.cpp; production builds from branch `inkling-v2` in `~/src/llama.cpp-inkling/build-install`.
+
+This file records what was adopted and, just as much, what was tried and dropped, with the measurement that decided it. Numbers are server tok/s unless stated.
+
+## Production preset
+
+```ini
+[inkling-2-mini]
+model = /home/shoji_noguchi/models/inkling-2-mini/Inkling-2-Mini-UD-Q4_K_XL.gguf
+device = CUDA0
+c = 131072
+np = 1
+ub = 2048
+threads = 1
+threads-batch = 1
+jinja = true
+backend-sampling = true
+spec-type = draft-dspark
+model-draft = /home/shoji_noguchi/models/inkling-2-mini/dspark-Inkling-2-Mini-Q8_0.gguf
+gpu-layers-draft = 999
+spec-draft-n-max = 3
+spec-draft-n-ubatch = 2048
+```
+
+VRAM: 23.9 GB at start, up to 24.07 GB after a 120k prompt. On this card a full VRAM shows up as an illegal memory access, not an out-of-memory error; anything that adds more than ~100 MB needs a 120k run before it is kept.
+
+## Where it stands (fork 1ad6e0e89)
+
+| | start of 2026-11-29 | 1ad6e0e89 |
+|---|---|---|
+| prefill 2k | 5.2k | 9.2k |
+| prefill 8k | 7.5k | 10.7k |
+| prefill 45k | 8.6k | 11.0k |
+| prefill 120k | 7.2k | 8.5k |
+| generation (6 prompts, n_max 3) | ~148 | 150-174 |
+
+Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-mode final check on the production tree gave 8k 10316, 45k 10850/10774, 120k 8548 tok/s, generation 167-174 tok/s, no CUDA errors.
+
+## Adopted
+
+| commit | change | measured |
+|---|---|---|
+| 876fec617, 9791bd87a | device copies captured in a CUDA graph run as kernels | the WSL driver segfaulted in `cudaGraphExecUpdate` with moved D2D memcpy nodes |
+| 36f417feb | materialized relative bias where FA cannot gather it (CPU, q8_0 KV) | correctness on other backends |
+| 7f09b4472 | fit counts derived weights; stacking needs one precision policy | fit was 463 MiB short |
+| dc9b79e63 | decode: one q8 quantization per activation, paired k/v convolutions | +0.66% tg |
+| b4a21a45e | large host transfers through pinned staging buffers | registered memory ran at ~0.3 GB/s on WSL2, unregister ~150 ms |
+| 607c4ba1c | DSpark reserve: lm head sized by the rows a sequence may output | ~1.6 GB less compute buffer |
+| 956e1d89d | no dense FA mask when FA takes it from positions | -524 MiB VRAM; let ub 2048 fit (45k 6750 -> 8650) |
+| 60ad9697a | checkpoint KV copied while the next ubatch runs | 8k 7493 -> 7639, 45k 8660 -> 8913 |
+| 076405ef1 | no user-message checkpoint split before token 512 | two extra 3/9-token ubatches (~27 ms each) per request gone; 8k 7639 -> 8293-8434 |
+| 2050cca40 | two staging sets, 4 MiB chunks | a draft read waited 56 ms behind the target copy; 32 MiB chunks queued ahead of the next ubatch's output read (tail ubatch 40 -> 21 ms) |
+| 5f7785a36 | free-block cache for state buffers | fresh 160 MiB buffers were zeroed by THP on first write, 15-40 ms per checkpoint; 8k -> 9571-9600 |
+| 971634e25 | DSpark context state read only for the last chunks | fewer draft syncs; within noise alone |
+| effbf9bb7 | DSpark draft reserved as an injection graph | draft ub 2048 fits (+60 MiB vs ub 256 before); ABBA 8k 9276 -> 9637 |
+| a216e28be, 0704ac395 | lazy DSpark state read; device-side wait for target features on CUDA | ABBA 2k 6416 -> 6976, 8k 9489 -> 10017, 45k 9579 -> 9915 |
+| d50407974 | checkpoint state staged on the device, no sync | ABBA 2k 6990 -> 7373 |
+| d2963064c | FA KQ in FP16 accumulators (NVIDIA) | pp2048 at depth 32k 9195/9529 -> 9899/10086; KLD ub512 0.00248 -> 0.00191 |
+| 1ad6e0e89 | deferred input-upload sync in the scheduler; device waits after uploads; Q8_0 token rows gathered raw and dequantized on the device; several in-flight state copies | ABBA 2k 7114 -> 9200, 8k 10507 -> 10690, 45k 10443 -> 10990 |
+
+## Tried and dropped
+
+### 2026-11-29
+
+| what | measured | why dropped |
+|---|---|---|
+| inject a whole target batch into the draft in one call (draft ub 256) | aborts: `non-causal attention requires n_ubatch >= n_tokens` | the draft's attention is non-causal; replaced by reserving the draft as an injection graph (effbf9bb7) |
+| draft ub 512 with the decoder reserve | 8k 8065, 45k 8323 (from ~9.5k) | over the VRAM limit, the card pages |
+| mix weights as one 2D matmul in the inject graph | 1.9 -> 2.9 ms per 256-row chunk | slower kernel choice for K=4 |
+| F16 double-buffered layer-input buffers (inject overlaps the next target ubatch) | ABBA 8k 10437 -> 9737, 45k 9844 -> 9355 | the two streams contend on the GPU; single-run mz had shown a gain that ABBA did not confirm. Diff: `~/work/inkling-tune/pingpong_rejected.diff` |
+| two executable CUDA graphs alternated per key (update one while the other runs) | ABBA 8k 10613 -> 9543, 45k 10955 -> 10169 | slower; diff: `~/work/inkling-tune/flip_rejected.diff` |
+| server-side pool of checkpoint buffers | still faulted fresh buffers | the prompt cache shares checkpoints (use_count > 1), so most were never returned; replaced by the allocator block cache (5f7785a36) |
+| state jobs without merging the staged and KV reads into one transfer | ABBA 8k -2..-7% | the staged part (3.8 MB) took the small-transfer path, which waits for the busy compute stream (182 ms); merged in 1ad6e0e89 |
+| `llama_get_memory` waiting for background state copies | 76-330 ms GPU idle before the tail ubatch | metadata calls do not touch the cells the copy reads; replaced by a wait on memory-mutating API calls and on shifts |
+| draft n_max 1, 2, 4, 5, 6 | 126-129, 141-142, 145-147, 142-144, 138 vs n_max 3: 149-157 | verify cost grows faster than acceptance |
+| small-token controller kernels (weights read once for all tokens) | pp4 290 -> 287 | the controller is latency-bound (two ~6 us kernels), not bandwidth-bound |
+| PDL (programmatic dependent launch) | n/a | Hopper (sm_90) and later only; the 4090 is sm_89 |
+
+### 2026-11-27..28 (prefill kernels)
+
+| what | measured | why dropped |
+|---|---|---|
+| low-rank bias inside FA | 255 registers, spills | register pressure |
+| register-direct NVFP4 A operand in the MoE GEMM | +58% instructions | slower |
+| 16-warp and 8-warp x2 MoE GEMM | barrier stalls / spills at the 128-register cap | the 64x64 warp tile (128 F32 acc + 32 F16 partials) leaves no headroom |
+| 64k F16 accumulation chains | spills | |
+| 3-stage swizzled ring | 255 registers, 11.7M local loads | |
+| weight decode before / between the MMAs | +16% / +1% | slower |
+| MMQ q8_0 J=64 or occupancy 2 | +21-25% | slower |
+| FA GQA packing ncols1 16 x ncols2 4 | +34%, L2 +26% | Q tiles of 16 read the 1040-key window 4x as often |
+| batching FA bias-table gathers | pp8192 9515 -> 9150 | KLD same, likely register pressure |
+| two-pass argmax | 0 gain | ncu had overstated it |
+| MMQ q8 sharing in prefill | 20 hits, 0.27% | unmeasurable, costs 16 MB |
+| controller down + mix merge (prefill) | would re-read 170 MB | not worth it |
+| graph reorder variant B | T=1 KLD moved | only variant A kept |
+
+## Generation: where the time goes
+
+A 4-token verify (n_max 3) is ~13.65 ms of GPU time; a whole step ~17.5 ms (draft 2.25 ms, host gaps ~2.4 ms).
+
+- MoE 5.9 ms (left-out measurement); the expert GEMV alone 4.1 ms at 764-837 GB/s, close to the ~900 GB/s the card sustains.
+- controller 1.05 ms: 89 calls of two ~6 us kernels, latency-bound.
+- dense q8_0 GEMV ~1.7 ms at ~700 GB/s.
+- the rest ~5 ms: about 24 kernels per layer pass of a few us each.
+
+The next step is fewer launches per layer pass (fusing the small kernels of a layer), not faster large kernels.
+
+## Measuring on this machine
+
+- Compare builds with ABBA in one session: run-to-run and session-to-session variance is ~5%, and single mz runs have reversed conclusions twice. The first request after a server start is cold; drop it.
+- Check before every test: the build exited 0 with no `error:` line, the binary is the intended one (path, mtime, `--version` commit), and in an A/B the changed library differs between arms (md5). A failed build once left an old binary under test.
+- Set `PATH=/usr/local/cuda/bin:/usr/bin:/bin` for every cmake call; the linuxbrew toolchain breaks nvcc and links.
+- Copied `bin/` directories need `LD_LIBRARY_PATH`; the RUNPATH points at the build tree.
+- GPU idle between graphs: record CUDA events around every graph compute with host timestamps (env-gated). This found the 11-24 ms gaps that host timers did not show.
+- nsys does not record kernel activity here (WSL2, driver 13.3 newer than the profiler's CUPTI; graph node tracing fails). ncu works but times each kernel in isolation, with a ~6.5 us floor; read it for large kernels and bandwidth (`dram__bytes_read.sum`), not for small ones. Restrict ncu runs with `--kernel-name`; metric runs over 1400 kernels hit a 50-minute timeout.
+- Event-per-node timing without CUDA graphs is unreliable on WSL2: the driver submits in batches and small ops show 70-110 us spikes.
+- In-graph cost of a subsystem: leave it out of the graph (env-gated in the model) and compare pp4 at depth 1024.
+- `pgrep -f` / `pkill -f` from an ssh command line match that command line; kill by PID.
