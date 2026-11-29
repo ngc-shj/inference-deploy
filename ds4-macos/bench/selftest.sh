@@ -48,7 +48,10 @@ until grep -q 'listening on' "$LOG"; do
     n=$((n+1)); [ "$n" -gt 200 ] && { echo "server never listened"; exit 1; }
     sleep 3
 done
-curl -s --max-time 900 "http://127.0.0.1:$PORT/v1/chat/completions" \
+# The selftest runs inside the first decode, so a long sweep outlives the
+# default. Every sweep so far ended by this timeout rather than by finishing,
+# which is invisible unless the log is checked against what the sweep planned.
+curl -s --max-time "${MAX_TIME:-900}" "http://127.0.0.1:$PORT/v1/chat/completions" \
   -H 'content-type: application/json' \
   -d "{\"model\":\"ds4\",\"messages\":[{\"role\":\"user\",\"content\":\"${PROMPT:-hi}\"}],\"max_tokens\":4,\"temperature\":0}" \
   > "$S/st-$NAME.json" 2>&1
