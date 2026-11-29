@@ -60,6 +60,7 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | d2963064c | FA KQ in FP16 accumulators (NVIDIA) | pp2048 at depth 32k 9195/9529 -> 9899/10086; KLD ub512 0.00248 -> 0.00191 |
 | 1ad6e0e89 | deferred input-upload sync in the scheduler; device waits after uploads; Q8_0 token rows gathered raw and dequantized on the device; several in-flight state copies | ABBA 2k 7114 -> 9200, 8k 10507 -> 10690, 45k 10443 -> 10990 |
 | b227a7f62 | depth mix normalizes its own result for several tokens (the norm kernel after it is gone) | pp2048 11524 -> 11791; pp4 unchanged although the fusion applies there (rms_norm kernels 140 -> 111 per 1440 launches) |
+| 2960bfe65 | server queues a device-side draft injection before waiting for the target outputs | generation 141.2 -> 144.2 (ABBA x2); the verify -> injection gap (0.46 ms of a 17.5 ms step) goes |
 
 ## Tried and dropped
 
