@@ -45,7 +45,7 @@ wait_for_no_server() {
 wait_for_no_server
 env DS4_METAL_V41_DECODE_QUEUE=1 DS4_METAL_IQ2_SELECTED_SHARED_EVENT=1 \
     DS4_METAL_STREAM_SPLIT_MIN_MISSING=1 DS4_METAL_ZERO_COPY_EXPERTS=1 \
-    "$@" ./ds4-server -m "$MODEL" --ssd-streaming --ctx 8192 \
+    "$@" ./ds4-server -m "$MODEL" --ssd-streaming --ctx "${CTX:-8192}" \
     --host 127.0.0.1 --port "$PORT" > "$LOG" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null' EXIT
@@ -53,7 +53,7 @@ until grep -q 'listening on' "$LOG"; do
     kill -0 "$pid" 2>/dev/null || { echo "server exited"; tail -20 "$LOG"; exit 1; }
     sleep 5
 done
-NAME="$NAME" S="$S" python3 - "$PORT" <<'PY'
+NAME="$NAME" S="$S" ONLY="${ONLY:-}" PROMPT_FILES="${PROMPT_FILES:-}" MAX_NEW="${MAX_NEW:-512}" python3 - "$PORT" <<'PY'
 import hashlib, json, os, sys, time, urllib.request
 URL = f"http://127.0.0.1:{sys.argv[1]}/v1/chat/completions"
 S, NAME = os.environ["S"], os.environ["NAME"]
@@ -66,11 +66,25 @@ PROMPTS = [
     ("proof",    "Prove that the square root of two is irrational, carefully.", 384),
     ("long",     "Explain how a modern CPU executes an instruction, from fetch to retire, "
                  "in as much detail as you can.", 2048),
+    # The same prompt past its natural end: 2048 tokens every run, whatever the
+    # model would have stopped at, so a 2048-token comparison always exists.
+    ("long_ie",  "Explain how a modern CPU executes an instruction, from fetch to retire, "
+                 "in as much detail as you can.", 2048, True),
 ]
 out = {}
-for name, p, n in PROMPTS:
-    body = json.dumps({"model":"deepseek-v4-flash","messages":[{"role":"user","content":p}],
-                       "max_tokens":n,"temperature":0,"think":False}).encode()
+# PROMPT_FILES="a.txt b.txt" replaces the built-in prompts with files, MAX_NEW
+# tokens each - long prompts need CTX raised with them.
+if os.environ.get("PROMPT_FILES"):
+    PROMPTS = [(os.path.splitext(os.path.basename(f))[0], open(f).read(),
+                int(os.environ["MAX_NEW"])) for f in os.environ["PROMPT_FILES"].split()]
+# ONLY=name,name runs a subset - a bisect needs one prompt, not seven.
+only = [x for x in os.environ.get("ONLY", "").split(",") if x]
+for name, p, n, *rest in PROMPTS:
+    if only and name not in only: continue
+    req = {"model":"deepseek-v4-flash","messages":[{"role":"user","content":p}],
+           "max_tokens":n,"temperature":0,"think":False}
+    if rest and rest[0]: req["ignore_eos"] = True
+    body = json.dumps(req).encode()
     t0=time.time()
     with urllib.request.urlopen(urllib.request.Request(URL, body, {"Content-Type":"application/json"}), timeout=3600) as r:
         d=json.load(r)
