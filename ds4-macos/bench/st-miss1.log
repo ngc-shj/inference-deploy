@@ -3,85 +3,426 @@ ds4: Metal device Apple M5 Max, 128.00 GiB RAM
 ds4: Metal 4 tensor API enabled for Tensor kernels
 ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=on
 ds4: Metal SSD streaming mode enabled; full model residency and warmup are skipped
+ds4: SSD streaming auto cache budget
+ds4:   metal recommends 107.52 GiB working set
+ds4:   using 84% total for model + cached experts: 90.00 GiB
+ds4:   non-routed weights: 9.37 GiB
+ds4:   routed expert size: 9.49 MiB
+ds4:   expert budget before prefill reserve: 8698 (80.63 GiB)
+ds4: metal SSD streaming cache target 80.63 GiB; effective 80.63 GiB = 7.12 GiB prefill headroom + 73.51 GiB dynamic cache (7930 experts, 9.49 MiB each)
 ds4: Metal SSD static weights locked 9.37 GiB; pageable 0.00 GiB
 ds4: SSD streaming initial metal model map (569 spans, 9.37 GiB tensor span)
 ds4: metal backend initialized for graph diagnostics
-ds4: memory: KV 0.06 GiB (raw 0.01 + compressed 0.05) + buffers 3.27 GiB + resident model 9.37 GiB + expert cache 18.54 GiB = 31.24 GiB planned
+ds4: memory: KV 0.06 GiB (raw 0.01 + compressed 0.05) + buffers 3.30 GiB + resident model 9.37 GiB + expert cache 73.51 GiB + prefill expert reserve 7.12 GiB = 93.35 GiB planned
 ds4: memory detail: ctx=8192 prefill_cap=4096 raw_kv_rows=128 compressed_kv_rows=8193 backend=metal
-0924 22:16:58 ds4-server: context buffers 3411.39 MiB (ctx=8192, backend=metal, prefill_chunk=4096, raw_kv_rows=128, compressed_kv_rows=8193)
-ds4: V4.1 static context buffers 3411.39 MiB (ctx=8192), Engram disk-only
-0924 22:16:58 ds4-server: listening on http://127.0.0.1:8016
-0924 22:17:01 ds4-server: chat ctx=0..31:31 prompt start
+0926 20:40:38 ds4-server: context buffers 3435.75 MiB (ctx=8192, backend=metal, prefill_chunk=4096, raw_kv_rows=128, compressed_kv_rows=8193)
+ds4: V4.1 executor ABI 3, arena align 256, rev d126d099659d-dirty, built Sep 26 2026 20:40:16
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+0926 20:40:38 ds4-server: listening on http://127.0.0.1:8016
+0926 20:40:40 ds4-server: chat ctx=0..31:31 prompt start
 ds4: shared/routed FFN overlap ran, mode 1
 ds4: expert residency set on the queue
-0924 22:17:01 ds4-server: chat ctx=0..31:31 prefill chunk 1/31 (3.2%) chunk=0.00 t/s avg=5.12 t/s 0.195s
-0924 22:17:01 ds4-server: chat ctx=0..31:31 prefill chunk 2/31 (6.5%) chunk=8.58 t/s avg=6.42 t/s 0.312s
-0924 22:17:01 ds4-server: chat ctx=0..31:31 prefill chunk 3/31 (9.7%) chunk=8.65 t/s avg=7.02 t/s 0.427s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 4/31 (12.9%) chunk=12.05 t/s avg=7.84 t/s 0.510s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 5/31 (16.1%) chunk=13.28 t/s avg=8.54 t/s 0.586s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 6/31 (19.4%) chunk=15.84 t/s avg=9.25 t/s 0.649s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 7/31 (22.6%) chunk=15.07 t/s avg=9.79 t/s 0.715s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 8/31 (25.8%) chunk=15.32 t/s avg=10.25 t/s 0.780s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 9/31 (29.0%) chunk=14.54 t/s avg=10.60 t/s 0.849s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 10/31 (32.3%) chunk=15.77 t/s avg=10.96 t/s 0.913s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 11/31 (35.5%) chunk=14.81 t/s avg=11.22 t/s 0.980s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 12/31 (38.7%) chunk=17.47 t/s avg=11.57 t/s 1.037s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 13/31 (41.9%) chunk=16.22 t/s avg=11.83 t/s 1.099s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 14/31 (45.2%) chunk=16.33 t/s avg=12.07 t/s 1.160s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 15/31 (48.4%) chunk=18.41 t/s avg=12.35 t/s 1.215s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 16/31 (51.6%) chunk=16.02 t/s avg=12.53 t/s 1.277s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 17/31 (54.8%) chunk=15.02 t/s avg=12.65 t/s 1.344s
-0924 22:17:02 ds4-server: chat ctx=0..31:31 prefill chunk 18/31 (58.1%) chunk=11.64 t/s avg=12.59 t/s 1.429s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 19/31 (61.3%) chunk=13.55 t/s avg=12.64 t/s 1.503s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 20/31 (64.5%) chunk=14.40 t/s avg=12.72 t/s 1.573s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 21/31 (67.7%) chunk=15.84 t/s avg=12.84 t/s 1.636s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 22/31 (71.0%) chunk=14.89 t/s avg=12.92 t/s 1.703s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 23/31 (74.2%) chunk=15.46 t/s avg=13.01 t/s 1.768s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 24/31 (77.4%) chunk=12.41 t/s avg=12.99 t/s 1.848s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 25/31 (80.6%) chunk=17.12 t/s avg=13.11 t/s 1.907s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 26/31 (83.9%) chunk=14.85 t/s avg=13.17 t/s 1.974s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 27/31 (87.1%) chunk=13.44 t/s avg=13.18 t/s 2.048s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 28/31 (90.3%) chunk=12.73 t/s avg=13.16 t/s 2.127s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 29/31 (93.5%) chunk=11.94 t/s avg=13.12 t/s 2.211s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 30/31 (96.8%) chunk=12.57 t/s avg=13.10 t/s 2.290s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prefill chunk 31/31 (100.0%) chunk=15.71 t/s avg=13.17 t/s 2.354s
-0924 22:17:03 ds4-server: chat ctx=0..31:31 prompt done 2.356s
-ds4: gate over tokens 1-64: 36.59 command buffers, 33.12 aborts, 240.0 expert ids accounted, 755.37 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
-ds4:   one token, exclusive, same window: entry 0.00 + encode 3.46 + commit-to-done 37.60 + repair-load 23.04 + accounting 0.29 + tail 0.75 = 65.14 of a 69.38 ms wall, residual 4.24
-ds4:   of the commit-to-done: GPU running 34.49 ms, GPU not running 3.11 ms
-ds4:   2127.8 gated dispatches a token, 77.2 of them behind an abort; 3035.1 sent plain ahead of a buffer's first validate
-ds4:   encode-ahead: 1.47 segments used, 29.81 dropped, 3.95 ms a token spent encoding under the GPU
-ds4:   concurrent sections: 378.12 attempted, 378.12 opened a token
+0926 20:40:40 ds4-server: chat ctx=0..31:31 prefill chunk 1/31 (3.2%) chunk=0.00 t/s avg=4.74 t/s 0.211s
+0926 20:40:40 ds4-server: chat ctx=0..31:31 prefill chunk 2/31 (6.5%) chunk=6.96 t/s avg=5.64 t/s 0.355s
+0926 20:40:40 ds4-server: chat ctx=0..31:31 prefill chunk 3/31 (9.7%) chunk=13.76 t/s avg=7.02 t/s 0.427s
+0926 20:40:40 ds4-server: chat ctx=0..31:31 prefill chunk 4/31 (12.9%) chunk=15.28 t/s avg=8.12 t/s 0.493s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 5/31 (16.1%) chunk=16.33 t/s avg=9.03 t/s 0.554s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 6/31 (19.4%) chunk=16.78 t/s avg=9.78 t/s 0.614s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 7/31 (22.6%) chunk=16.62 t/s avg=10.39 t/s 0.674s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 8/31 (25.8%) chunk=16.54 t/s avg=10.90 t/s 0.734s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 9/31 (29.0%) chunk=15.86 t/s avg=11.29 t/s 0.797s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 10/31 (32.3%) chunk=17.08 t/s avg=11.69 t/s 0.856s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 11/31 (35.5%) chunk=16.72 t/s avg=12.01 t/s 0.916s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 12/31 (38.7%) chunk=18.23 t/s avg=12.37 t/s 0.970s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 13/31 (41.9%) chunk=16.71 t/s avg=12.62 t/s 1.030s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 14/31 (45.2%) chunk=18.52 t/s avg=12.91 t/s 1.084s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 15/31 (48.4%) chunk=20.45 t/s avg=13.24 t/s 1.133s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 16/31 (51.6%) chunk=17.37 t/s avg=13.44 t/s 1.191s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 17/31 (54.8%) chunk=16.48 t/s avg=13.58 t/s 1.251s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 18/31 (58.1%) chunk=16.53 t/s avg=13.72 t/s 1.312s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 19/31 (61.3%) chunk=18.28 t/s avg=13.90 t/s 1.367s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 20/31 (64.5%) chunk=19.27 t/s avg=14.10 t/s 1.419s
+0926 20:40:41 ds4-server: chat ctx=0..31:31 prefill chunk 21/31 (67.7%) chunk=21.89 t/s avg=14.34 t/s 1.464s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 22/31 (71.0%) chunk=20.92 t/s avg=14.55 t/s 1.512s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 23/31 (74.2%) chunk=21.83 t/s avg=14.76 t/s 1.558s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 24/31 (77.4%) chunk=19.74 t/s avg=14.92 t/s 1.608s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 25/31 (80.6%) chunk=22.20 t/s avg=15.12 t/s 1.654s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 26/31 (83.9%) chunk=22.25 t/s avg=15.31 t/s 1.698s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 27/31 (87.1%) chunk=19.63 t/s avg=15.43 t/s 1.749s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 28/31 (90.3%) chunk=19.92 t/s avg=15.56 t/s 1.800s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 29/31 (93.5%) chunk=19.69 t/s avg=15.67 t/s 1.850s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 30/31 (96.8%) chunk=19.19 t/s avg=15.77 t/s 1.903s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prefill chunk 31/31 (100.0%) chunk=20.50 t/s avg=15.89 t/s 1.951s
+0926 20:40:42 ds4-server: chat ctx=0..31:31 prompt done 1.953s
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 64 single-row steps (47.4 ms each inside the graph over the last 64), 0 K-row verification steps over 0 positions, 0 batch-fusion sites taken; candidate K none
+ds4: gate over tokens 1-64: 26.36 command buffers, 18.08 aborts, 240.0 expert ids accounted, 455.18 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 1.95 + commit-to-done 35.76 + repair-load 5.84 + accounting 0.03 + tail 0.04 = 43.61 of a 46.72 ms wall, residual 3.11
+ds4:   of the commit-to-done: GPU running 32.61 ms, GPU not running 3.14 ms
+ds4:   1816.5 gated dispatches a token, 43.6 of them behind an abort; 1934.0 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 6.28 segments used, 16.28 dropped, 2.93 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 242.81 attempted, 242.81 opened a token
 ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
-ds4:   expert cache over the last 64 tokens: 233.81 hits, 79.58 misses, 48.33 evictions a token; 2000 of 2000 entries live (100.0%)
-ds4:   of the address-table holes repaired a token: 0.00 already resident, 79.58 genuinely absent
-ds4:   residency a token: 79.58 adds, 48.33 removes, 127.91 commits
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 47.95 misses, 0.00 evictions a token; 3069 of 7930 entries live (38.7%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 47.95 genuinely absent
+ds4:   residency a token: 47.95 adds, 0.00 removes, 47.95 commits
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 128 single-row steps (37.2 ms each inside the graph over the last 64), 0 K-row verification steps over 0 positions, 0 batch-fusion sites taken; candidate K none
+ds4: gate over tokens 65-128: 16.61 command buffers, 3.84 aborts, 240.0 expert ids accounted, 77.87 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 1.13 + commit-to-done 29.77 + repair-load 1.24 + accounting 0.04 + tail 0.15 = 32.34 of a 35.82 ms wall, residual 3.49
+ds4:   of the commit-to-done: GPU running 29.90 ms, GPU not running -0.14 ms
+ds4:   1507.9 gated dispatches a token, 10.0 of them behind an abort; 890.8 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 10.77 segments used, 3.44 dropped, 3.41 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 114.44 attempted, 114.44 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 8.20 misses, 0.00 evictions a token; 3594 of 7930 entries live (45.3%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 8.20 genuinely absent
+ds4:   residency a token: 8.20 adds, 0.00 removes, 8.20 commits
+ds4: forced expert miss at layer 17, block starts at 31, k=8
+ds4: forced a miss: layer 17 evicted from the expert cache
+ds4: forced a miss: layer 17 evicted from the expert cache
+ds4: V4.1 K-block effective configuration: rows=8 exact_vocab=1 head_tile=2 dense_tile=4 block_kv=1 block_levels=1 block_attn_k=0 block_attn_raw=1 block_low_batch=1 block_attn=0 batch_fuse=0 batch_attn_out=1 batch_stream_experts=1 row_gather=1 moe_expert_major=0 block_txn=1 row_logits_readback=0
 ds4: V4.1 block-local KV delta, 8 rows over 31 prefix keys
+ds4: V4.1 block attention, 8 raw-only rows over one staging of their union
+ds4: V4.1 block transaction: 8 KV rows parked a layer, ring holds the committed prefix
 ds4: V4.1 batch attn_output_b hoisted out of the per-row loop (8 rows)
+ds4: V4.1 routed batch expert addresses: cache table, residency decided on the device
+ds4: V4.1 routed gate/up encode: ds4_gpu_encode_mul_mv_addr_iq2_pair_swiglu
 ds4: V4.1 block attention by level, 8 rows, concurrent section open
-ds4: gate over tokens 65-128: 36.12 command buffers, 32.70 aborts, 240.0 expert ids accounted, 666.23 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
-ds4:   one token, exclusive, same window: entry 0.00 + encode 3.63 + commit-to-done 38.26 + repair-load 26.85 + accounting 0.39 + tail 1.48 = 70.62 of a 74.95 ms wall, residual 4.33
-ds4:   of the commit-to-done: GPU running 79.18 ms, GPU not running -40.92 ms
-ds4:   2106.6 gated dispatches a token, 78.0 of them behind an abort; 2998.9 sent plain ahead of a buffer's first validate
-ds4:   encode-ahead: 1.42 segments used, 29.44 dropped, 4.04 ms a token spent encoding under the GPU
-ds4:   concurrent sections: 378.09 attempted, 378.09 opened a token
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 verify block parked: 104 assignments missing an address over 22 layers (first layer 17 expert 275), rows 0xff, 0 invalid ids, 0 records dropped
+ds4:   forced miss: block returned -1, 1 park, 104 assignments released over layer mask 0xfffdfe0000, rows 0xff
+ds4:   forced miss: FAIL (expected one park naming only layer 17 and no commit)
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 192 single-row steps (41.2 ms each inside the graph over the last 64), 1 K-row verification steps over 8 positions, 0 batch-fusion sites taken; candidate K 8:1
+ds4:   over 1 verify blocks, host row loop 0: tensor_read=1 tensor_view=63 tensor_free=0 end_commands=2 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=40
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 1 blocks decided on the device, 0 logit rows read back; device accept encode 0.08, close 69.92, read 0.00, reopen 0.05 ms total
+ds4:   block transaction: 24 carry versions parked, 0 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 129-192: 17.92 command buffers, 5.56 aborts, 240.0 expert ids accounted, 98.63 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.95 + commit-to-done 31.36 + repair-load 5.19 + accounting 0.04 + tail 0.61 = 38.15 of a 40.90 ms wall, residual 2.75
+ds4:   of the commit-to-done: GPU running 32.72 ms, GPU not running -1.36 ms
+ds4:   1560.2 gated dispatches a token, 13.8 of them behind an abort; 1029.5 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 10.36 segments used, 5.02 dropped, 2.65 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 131.75 attempted, 131.75 opened a token
 ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
-ds4:   expert cache over the last 64 tokens: 398.61 hits, 199.00 misses, 135.39 evictions a token; 2000 of 2000 entries live (100.0%)
-ds4:   of the address-table holes repaired a token: 0.00 already resident, 70.19 genuinely absent
-ds4:   residency a token: 199.00 adds, 199.00 removes, 398.00 commits
-ds4: V4.1 verify selftest k=8, 64 positions from 31 (odd start, pair carry restored), 1 alternating rounds
-  round 0: single 76.16 ms/token, batch 602.89 ms/step
-  median single    : 76.16 ms/token
-  median 8-row step: 602.89 ms = 7.92x one single step
-  perfect-draft ceiling: 13.27 tok/s (100 tok/s requires <= 80.00 ms/step)
-  block width      : 1.01x of 8 (needs 7.62x for 100 tok/s)
-  concurrent       : 60856 sections opened of 60856 asked
-  marginal row cost: 75.25 ms = 99% of a standalone token
-  rollback         : reproduces its own output
-  batch vs single  : identical argmax (64 rows checked)
-  break-even       : accept 99% of drafted tokens to beat single
-  rolled-back passes agree with each other: yes
-0924 22:17:23 ds4-server: chat ctx=31..35:4 gen=4 THINKING decoding chunk=0.21 t/s avg=0.21 t/s 19.509s
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 10.39 misses, 0.00 evictions a token; 4178 of 7930 entries live (52.7%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 10.39 genuinely absent
+ds4:   residency a token: 10.39 adds, 1.27 removes, 11.66 commits
+ds4:   decode path so far: 256 single-row steps (66.6 ms each inside the graph over the last 64), 1 K-row verification steps over 8 positions, 0 batch-fusion sites taken; candidate K 8:1
+ds4:   over 1 verify blocks, host row loop 0: tensor_read=1 tensor_view=63 tensor_free=0 end_commands=2 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=40
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 1 blocks decided on the device, 0 logit rows read back; device accept encode 0.08, close 69.92, read 0.00, reopen 0.05 ms total
+ds4:   block transaction: 24 carry versions parked, 0 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 193-256: 26.95 command buffers, 19.75 aborts, 240.0 expert ids accounted, 271.27 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 2.16 + commit-to-done 36.85 + repair-load 22.08 + accounting 0.04 + tail 1.41 = 62.54 of a 65.67 ms wall, residual 3.13
+ds4:   of the commit-to-done: GPU running 33.59 ms, GPU not running 3.26 ms
+ds4:   1807.0 gated dispatches a token, 49.7 of them behind an abort; 2031.2 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 5.20 segments used, 17.80 dropped, 2.91 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 254.69 attempted, 254.69 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 28.58 misses, 0.00 evictions a token; 6007 of 7930 entries live (75.8%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 28.58 genuinely absent
+ds4:   residency a token: 28.58 adds, 0.00 removes, 28.58 commits
+ds4: consecutive block transactions from position 31
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 320 single-row steps (37.9 ms each inside the graph over the last 64), 1 K-row verification steps over 8 positions, 0 batch-fusion sites taken; candidate K 8:1
+ds4:   over 1 verify blocks, host row loop 0: tensor_read=1 tensor_view=63 tensor_free=0 end_commands=2 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=40
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 1 blocks decided on the device, 0 logit rows read back; device accept encode 0.08, close 69.92, read 0.00, reopen 0.05 ms total
+ds4:   block transaction: 24 carry versions parked, 0 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 257-320: 15.64 command buffers, 2.38 aborts, 240.0 expert ids accounted, 26.99 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.61 + commit-to-done 31.05 + repair-load 2.61 + accounting 0.04 + tail 0.26 = 34.57 of a 36.87 ms wall, residual 2.30
+ds4:   of the commit-to-done: GPU running 30.12 ms, GPU not running 0.93 ms
+ds4:   1483.7 gated dispatches a token, 8.4 of them behind an abort; 786.4 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 11.27 segments used, 2.12 dropped, 2.23 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 101.44 attempted, 101.44 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 2.84 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 2.84 genuinely absent
+ds4:   residency a token: 2.84 adds, 0.00 removes, 2.84 commits
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: verify_block: 8 rows parked at commit time
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   chain 0 then 8 blocks=2 sumK=16 sumA=8
+ds4:     parked      expected 48 actual 48
+ds4:     commit_rows expected 8 actual 8
+ds4:     published   expected 3 actual 3
+ds4:     held        expected 1 actual 1
+ds4:     blocks      expected 2 actual 2, refused 0, single steps 40
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 0 then 8: 24 positions committed, all 129280 logits identical at every position to 55
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 384 single-row steps (34.5 ms each inside the graph over the last 64), 3 K-row verification steps over 24 positions, 0 batch-fusion sites taken; candidate K 8:3
+ds4:   over 3 verify blocks, host row loop 0: tensor_read=43 tensor_view=126 tensor_free=0 end_commands=86 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=80
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 3 blocks decided on the device, 0 logit rows read back; device accept encode 0.10, close 146.58, read 0.00, reopen 0.06 ms total
+ds4:   block transaction: 48 carry versions parked, 3 published, 1 held at the committed value, 0 refused
+ds4: gate over tokens 321-384: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.40 + commit-to-done 30.26 + repair-load 0.00 + accounting 0.04 + tail 0.88 = 31.57 of a 33.73 ms wall, residual 2.16
+ds4:   of the commit-to-done: GPU running 34.17 ms, GPU not running -3.91 ms
+ds4:   1429.4 gated dispatches a token, 0.0 of them behind an abort; 610.2 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 2.12 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 81.19 attempted, 81.19 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 270.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   decode path so far: 448 single-row steps (34.6 ms each inside the graph over the last 64), 5 K-row verification steps over 40 positions, 0 batch-fusion sites taken; candidate K 8:5
+ds4:   over 5 verify blocks, host row loop 0: tensor_read=45 tensor_view=189 tensor_free=0 end_commands=90 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=160
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 5 blocks decided on the device, 0 logit rows read back; device accept encode 0.11, close 290.96, read 0.01, reopen 0.07 ms total
+ds4:   block transaction: 48 carry versions parked, 3 published, 1 held at the committed value, 0 refused
+ds4: gate over tokens 385-448: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.74 + commit-to-done 28.77 + repair-load 0.00 + accounting 0.04 + tail 0.36 = 29.91 of a 33.74 ms wall, residual 3.83
+ds4:   of the commit-to-done: GPU running 33.91 ms, GPU not running -5.14 ms
+ds4:   1429.2 gated dispatches a token, 0.0 of them behind an abort; 610.1 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 3.76 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 81.19 attempted, 81.19 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4:   chain 8 then 0 blocks=2 sumK=16 sumA=8
+ds4:     parked      expected 48 actual 48
+ds4:     commit_rows expected 8 actual 8
+ds4:     published   expected 3 actual 3
+ds4:     held        expected 1 actual 1
+ds4:     blocks      expected 2 actual 2, refused 0, single steps 40
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 8 then 0: 24 positions committed, all 129280 logits identical at every position to 55
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 512 single-row steps (34.5 ms each inside the graph over the last 64), 5 K-row verification steps over 40 positions, 0 batch-fusion sites taken; candidate K 8:5
+ds4:   over 5 verify blocks, host row loop 0: tensor_read=45 tensor_view=189 tensor_free=0 end_commands=90 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=160
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 5 blocks decided on the device, 0 logit rows read back; device accept encode 0.11, close 290.96, read 0.01, reopen 0.07 ms total
+ds4:   block transaction: 48 carry versions parked, 3 published, 1 held at the committed value, 0 refused
+ds4: gate over tokens 449-512: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.56 + commit-to-done 29.66 + repair-load 0.00 + accounting 0.04 + tail 0.53 = 30.79 of a 33.66 ms wall, residual 2.87
+ds4:   of the commit-to-done: GPU running 30.12 ms, GPU not running -0.46 ms
+ds4:   1429.0 gated dispatches a token, 0.0 of them behind an abort; 610.0 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 2.82 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 80.00 attempted, 80.00 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   chain 1 then 7 blocks=2 sumK=16 sumA=8
+ds4:     parked      expected 48 actual 48
+ds4:     commit_rows expected 8 actual 8
+ds4:     published   expected 3 actual 3
+ds4:     held        expected 1 actual 1
+ds4:     blocks      expected 2 actual 2, refused 0, single steps 40
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 1 then 7: 24 positions committed, all 129280 logits identical at every position to 55
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 576 single-row steps (34.6 ms each inside the graph over the last 64), 7 K-row verification steps over 56 positions, 0 batch-fusion sites taken; candidate K 8:7
+ds4:   over 7 verify blocks, host row loop 0: tensor_read=47 tensor_view=252 tensor_free=0 end_commands=94 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=240
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 7 blocks decided on the device, 0 logit rows read back; device accept encode 0.12, close 441.27, read 0.01, reopen 0.09 ms total
+ds4:   block transaction: 48 carry versions parked, 3 published, 1 held at the committed value, 0 refused
+ds4: gate over tokens 513-576: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.38 + commit-to-done 30.80 + repair-load 0.00 + accounting 0.02 + tail 0.87 = 32.08 of a 33.82 ms wall, residual 1.74
+ds4:   of the commit-to-done: GPU running 35.23 ms, GPU not running -4.43 ms
+ds4:   1429.2 gated dispatches a token, 0.0 of them behind an abort; 610.1 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.70 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 81.19 attempted, 81.19 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   decode path so far: 640 single-row steps (33.8 ms each inside the graph over the last 64), 8 K-row verification steps over 64 positions, 0 batch-fusion sites taken; candidate K 8:8
+ds4:   over 8 verify blocks, host row loop 0: tensor_read=48 tensor_view=315 tensor_free=0 end_commands=96 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=280
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 8 blocks decided on the device, 0 logit rows read back; device accept encode 0.12, close 518.14, read 0.01, reopen 0.09 ms total
+ds4:   block transaction: 24 carry versions parked, 3 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 577-640: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.37 + commit-to-done 30.96 + repair-load 0.00 + accounting 0.02 + tail 0.09 = 31.44 of a 33.11 ms wall, residual 1.67
+ds4:   of the commit-to-done: GPU running 32.68 ms, GPU not running -1.72 ms
+ds4:   1429.6 gated dispatches a token, 0.0 of them behind an abort; 610.2 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.63 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 80.59 attempted, 80.59 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   chain 7 then 1 blocks=2 sumK=16 sumA=8
+ds4:     parked      expected 48 actual 48
+ds4:     commit_rows expected 8 actual 8
+ds4:     published   expected 6 actual 6
+ds4:     held        expected 0 actual 0
+ds4:     blocks      expected 2 actual 2, refused 0, single steps 40
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 7 then 1: 24 positions committed, all 129280 logits identical at every position to 55
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 704 single-row steps (34.8 ms each inside the graph over the last 64), 9 K-row verification steps over 72 positions, 0 batch-fusion sites taken; candidate K 8:9
+ds4:   over 9 verify blocks, host row loop 0: tensor_read=49 tensor_view=315 tensor_free=0 end_commands=98 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=320
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 9 blocks decided on the device, 0 logit rows read back; device accept encode 0.13, close 598.01, read 0.02, reopen 0.10 ms total
+ds4:   block transaction: 48 carry versions parked, 6 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 641-704: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.37 + commit-to-done 31.16 + repair-load 0.00 + accounting 0.02 + tail 0.79 = 32.34 of a 34.02 ms wall, residual 1.68
+ds4:   of the commit-to-done: GPU running 33.05 ms, GPU not running -1.89 ms
+ds4:   1429.5 gated dispatches a token, 0.0 of them behind an abort; 610.2 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.64 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 80.59 attempted, 80.59 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   decode path so far: 768 single-row steps (34.9 ms each inside the graph over the last 64), 13 K-row verification steps over 104 positions, 0 batch-fusion sites taken; candidate K 8:13
+ds4:   over 13 verify blocks, host row loop 0: tensor_read=53 tensor_view=378 tensor_free=0 end_commands=106 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=480
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 13 blocks decided on the device, 0 logit rows read back; device accept encode 0.15, close 925.78, read 0.02, reopen 0.12 ms total
+ds4:   block transaction: 96 carry versions parked, 12 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 705-768: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.36 + commit-to-done 31.33 + repair-load 0.00 + accounting 0.02 + tail 0.66 = 32.38 of a 34.03 ms wall, residual 1.65
+ds4:   of the commit-to-done: GPU running 39.65 ms, GPU not running -8.32 ms
+ds4:   1429.4 gated dispatches a token, 0.0 of them behind an abort; 610.2 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.62 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 82.38 attempted, 82.38 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4:   chain 3 four times blocks=4 sumK=32 sumA=12
+ds4:     parked      expected 96 actual 96
+ds4:     commit_rows expected 12 actual 12
+ds4:     published   expected 12 actual 12
+ds4:     held        expected 0 actual 0
+ds4:     blocks      expected 4 actual 4, refused 0, single steps 44
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 3 four times: 28 positions committed, all 129280 logits identical at every position to 59
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 832 single-row steps (34.2 ms each inside the graph over the last 64), 13 K-row verification steps over 104 positions, 0 batch-fusion sites taken; candidate K 8:13
+ds4:   over 13 verify blocks, host row loop 0: tensor_read=53 tensor_view=378 tensor_free=0 end_commands=106 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=480
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 13 blocks decided on the device, 0 logit rows read back; device accept encode 0.15, close 925.78, read 0.02, reopen 0.12 ms total
+ds4:   block transaction: 96 carry versions parked, 12 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 769-832: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.36 + commit-to-done 31.05 + repair-load 0.00 + accounting 0.02 + tail 0.30 = 31.73 of a 33.39 ms wall, residual 1.66
+ds4:   of the commit-to-done: GPU running 30.64 ms, GPU not running 0.41 ms
+ds4:   1429.0 gated dispatches a token, 0.0 of them behind an abort; 610.0 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.63 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 80.00 attempted, 80.00 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=4 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=2 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=6 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   chain k 8,4,2,6 blocks=4 sumK=20 sumA=13
+ds4:     parked      expected 60 actual 60
+ds4:     commit_rows expected 13 actual 13
+ds4:     published   expected 12 actual 12
+ds4:     held        expected 0 actual 0
+ds4:     blocks      expected 4 actual 4, refused 0, single steps 45
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain k 8,4,2,6: 29 positions committed, all 129280 logits identical at every position to 60
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 896 single-row steps (37.0 ms each inside the graph over the last 64), 17 K-row verification steps over 124 positions, 0 batch-fusion sites taken; candidate K 2:1 4:1 6:1 8:14
+ds4:   over 17 verify blocks, host row loop 0: tensor_read=57 tensor_view=558 tensor_free=0 end_commands=114 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=640
+ds4:   views by ds4.c line inside verify blocks (180 total, 0 sites over the table): 46401:152 46427:8 46428:8 46431:8 47289:4 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 17 blocks decided on the device, 0 logit rows read back; device accept encode 0.17, close 1150.39, read 0.03, reopen 0.15 ms total
+ds4:   block transaction: 60 carry versions parked, 12 published, 0 held at the committed value, 0 refused
+ds4: gate over tokens 833-896: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.36 + commit-to-done 33.04 + repair-load 0.00 + accounting 0.03 + tail 1.01 = 34.44 of a 36.26 ms wall, residual 1.82
+ds4:   of the commit-to-done: GPU running 38.52 ms, GPU not running -5.48 ms
+ds4:   1429.6 gated dispatches a token, 0.0 of them behind an abort; 610.3 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.78 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 82.38 attempted, 82.38 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4: V4.1 batch step rows=8 pre 0.0 ms, per-row attention 0.0 ms, moe 0.0 ms, head 0.0 ms, setup 0.0 ms, publish 0.0 ms
+ds4:   decode path so far: 960 single-row steps (35.6 ms each inside the graph over the last 64), 20 K-row verification steps over 148 positions, 0 batch-fusion sites taken; candidate K 2:1 4:1 6:1 8:17
+ds4:   over 20 verify blocks, host row loop 0: tensor_read=60 tensor_view=621 tensor_free=0 end_commands=120 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=760
+ds4:   views by ds4.c line inside verify blocks (63 total, 0 sites over the table): 46401:38 46427:8 46428:8 46431:8 47289:1 | ds4_metal.m comp_row:0 kslice_row:0 (whole process)
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 20 blocks decided on the device, 0 logit rows read back; device accept encode 0.19, close 1391.79, read 0.03, reopen 0.17 ms total
+ds4:   block transaction: 72 carry versions parked, 3 published, 2 held at the committed value, 0 refused
+ds4: gate over tokens 897-960: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.34 + commit-to-done 32.47 + repair-load 0.00 + accounting 0.03 + tail 0.20 = 33.04 of a 34.95 ms wall, residual 1.90
+ds4:   of the commit-to-done: GPU running 37.78 ms, GPU not running -5.32 ms
+ds4:   1429.8 gated dispatches a token, 0.0 of them behind an abort; 610.4 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.87 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 81.78 attempted, 81.78 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4:   chain 0,0 then 8 blocks=3 sumK=24 sumA=8
+ds4:     parked      expected 72 actual 72
+ds4:     commit_rows expected 8 actual 8
+ds4:     published   expected 3 actual 3
+ds4:     held        expected 2 actual 2
+ds4:     blocks      expected 3 actual 3, refused 0, single steps 40
+ds4:     base-write-before-commit 0, tag reads 0, tag violations 0
+ds4:   chain 0,0 then 8: 24 positions committed, all 129280 logits identical at every position to 55
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4: V4.1 static context buffers 3435.75 MiB (ctx=8192), Engram disk-only
+ds4:   decode path so far: 1024 single-row steps (35.5 ms each inside the graph over the last 64), 20 K-row verification steps over 148 positions, 0 batch-fusion sites taken; candidate K 2:1 4:1 6:1 8:17
+ds4:   over 20 verify blocks, host row loop 0: tensor_read=60 tensor_view=621 tensor_free=0 end_commands=120 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=760
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 20 blocks decided on the device, 0 logit rows read back; device accept encode 0.19, close 1391.79, read 0.03, reopen 0.17 ms total
+ds4:   block transaction: 72 carry versions parked, 3 published, 2 held at the committed value, 0 refused
+ds4: gate over tokens 961-1024: 14.00 command buffers, 0.00 aborts, 240.0 expert ids accounted, 0.00 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.35 + commit-to-done 31.86 + repair-load 0.00 + accounting 0.03 + tail 0.68 = 32.93 of a 34.78 ms wall, residual 1.85
+ds4:   of the commit-to-done: GPU running 31.43 ms, GPU not running 0.44 ms
+ds4:   1428.6 gated dispatches a token, 0.0 of them behind an abort; 609.8 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 12.00 segments used, 0.00 dropped, 1.81 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 80.00 attempted, 80.00 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.00 misses, 0.00 evictions a token; 6189 of 7930 entries live (78.0%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.00 genuinely absent
+ds4:   residency a token: 0.00 adds, 0.00 removes, 0.00 commits
+ds4:   chain refused-block: refused, then 16 single positions all 129280 logits identical
+ds4:   decode path so far: 1088 single-row steps (37.2 ms each inside the graph over the last 64), 20 K-row verification steps over 148 positions, 0 batch-fusion sites taken; candidate K 2:1 4:1 6:1 8:17
+ds4:   over 20 verify blocks, host row loop 0: tensor_read=60 tensor_view=621 tensor_free=0 end_commands=120 synchronize=0 legacy_fallback=0 arena_outside=0 generation=0 full_addr_layers=0 resident_addr_layers=760
+ds4:   parked: 1 blocks refused over 104 missing assignments, 0 invalid ids, 0 records dropped
+ds4:   accept: 20 blocks decided on the device, 0 logit rows read back; device accept encode 0.19, close 1391.79, read 0.03, reopen 0.17 ms total
+ds4:   block transaction: 72 carry versions parked, 3 published, 2 held at the committed value, 0 refused
+ds4: gate over tokens 1025-1088: 14.27 command buffers, 0.38 aborts, 240.0 expert ids accounted, 4.15 MiB loaded a token; 0 the gate failed to switch off, 0 it could not gate
+ds4:   one token, exclusive, same window: entry 0.00 + encode 0.45 + commit-to-done 32.93 + repair-load 0.18 + accounting 0.04 + tail 0.79 = 34.39 of a 36.57 ms wall, residual 2.18
+ds4:   of the commit-to-done: GPU running 32.65 ms, GPU not running 0.27 ms
+ds4:   1438.8 gated dispatches a token, 0.8 of them behind an abort; 636.9 sent plain ahead of a buffer's first validate
+ds4:   encode-ahead: 11.89 segments used, 0.33 dropped, 2.14 ms a token spent encoding under the GPU
+ds4:   concurrent sections: 83.28 attempted, 83.28 opened a token
+ds4:   speculation: 0.00 layers a token, 0.00 lanes computed, 0.00 matched, 0.00 GEMVs actually saved, 0.00 left to compute; compared 0.00 lanes, 0.00 floats differ, 0.00 by more than an ulp
+ds4:   expert cache over the last 64 tokens: 240.00 hits, 0.44 misses, 0.00 evictions a token; 6217 of 7930 entries live (78.4%)
+ds4:   of the address-table holes repaired a token: 0.00 already resident, 0.44 genuinely absent
+ds4:   residency a token: 0.44 adds, 0.00 removes, 0.44 commits
+0926 20:41:26 ds4-server: chat ctx=31..35:4 gen=4 THINKING decoding chunk=0.09 t/s avg=0.09 t/s 44.280s
 ds4-server: thinking not closed, ignoring incomplete DSML in reasoning
-0924 22:17:23 ds4-server: chat ctx=0..31:31 gen=4 THINKING finish=length 21.864s
-0924 22:17:25 ds4-server: shutdown requested, draining requests
+0926 20:41:26 ds4-server: chat ctx=0..31:31 gen=4 THINKING finish=length 46.233s
+0926 20:41:28 ds4-server: shutdown requested, draining requests
