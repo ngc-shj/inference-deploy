@@ -1,0 +1,79 @@
+#!/bin/bash
+# The byte check while still experimenting: two short prompts through one
+# server, about a minute a configuration against correct.sh's five or six.
+#
+# It exercises what an experiment usually breaks - several layers, the gate's
+# aborts and continuations, the deferred roundings - but not the long tail.
+# Use it to iterate; use correct.sh once, at the end, before claiming anything.
+set -u
+S=$(cd "$(dirname "$0")" && pwd)
+MODEL=$HOME/ghq/github.com/antirez/ds4/gguf/DeepSeek-V4.1-Flash-Q2.gguf
+NAME=$1; shift
+# An argument with a space in it is one variable whose value swallowed the
+# rest: zsh does not word-split an unquoted $VAR, so `run $ENVS` arrives as a
+# single VAR=value with the other assignments inside it. The server then runs
+# with most of the configuration missing and reports something that looks like
+# a regression. Refuse it.
+for a in "$@"; do
+    case "$a" in
+        *[!A-Za-z0-9_]*=*) ;;
+    esac
+    case "$a" in
+        *" "*) echo "environment argument contains a space: $a" >&2
+               echo "pass each VAR=VALUE as its own word" >&2; exit 2 ;;
+        *=*) ;;
+        *) echo "not a VAR=VALUE assignment: $a" >&2; exit 2 ;;
+    esac
+done
+PORT=8014
+LOG=$S/cf-$NAME.log
+# DS4_BIN lets a worktree be checked without disturbing the main one, which
+# is where a campaign's binary lives.
+cd "${DS4_BIN:-$HOME/ghq/github.com/antirez/ds4-v41}" || exit 1
+wait_for_no_server() {
+    local n=0
+    # -x matches the process name, not the command line. Both earlier forms
+    # were wrong in opposite directions: "ds4-server -m" matched the waiting
+    # shell itself, so an arm refused to start because it could see its own
+    # watcher; "ds4-v41/ds4-server" matched nothing at all, because the server
+    # is started as ./ds4-server and the directory never appears in its
+    # command line - the guard was inert, and a run that overran its arm went
+    # unnoticed until a port collision surfaced it somewhere else.
+    while pgrep -x ds4-server >/dev/null; do
+        n=$((n+1)); [ "$n" -gt 180 ] && { echo "a ds4-server is still running"; exit 1; }
+        sleep 2
+    done
+}
+wait_for_no_server
+env DS4_METAL_V41_DECODE_QUEUE=1 DS4_METAL_IQ2_SELECTED_SHARED_EVENT=1 \
+    DS4_METAL_STREAM_SPLIT_MIN_MISSING=1 DS4_METAL_ZERO_COPY_EXPERTS=1 \
+    "$@" ./ds4-server -m "$MODEL" --ssd-streaming --ctx 8192 \
+    --host 127.0.0.1 --port "$PORT" > "$LOG" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null' EXIT
+until grep -q 'listening on' "$LOG"; do
+    kill -0 "$pid" 2>/dev/null || { echo "server exited"; tail -20 "$LOG"; exit 1; }
+    sleep 3
+done
+NAME="$NAME" S="$S" python3 - "$PORT" <<'PY'
+import hashlib, json, os, sys, time, urllib.request
+URL = f"http://127.0.0.1:{sys.argv[1]}/v1/chat/completions"
+S, NAME = os.environ["S"], os.environ["NAME"]
+PROMPTS = [("quicksort", "Write a quicksort in C with an explanation of the partition step.", 160),
+           ("haiku", "俳句を三つ、季語を変えて詠んでください。", 96)]
+out = {}
+for name, p, n in PROMPTS:
+    body = json.dumps({"model":"deepseek-v4-flash","messages":[{"role":"user","content":p}],
+                       "max_tokens":n,"temperature":0,"think":False}).encode()
+    t0 = time.time()
+    with urllib.request.urlopen(urllib.request.Request(
+            URL, body, {"Content-Type":"application/json"}), timeout=1800) as r:
+        d = json.load(r)
+    txt = d["choices"][0]["message"].get("content") or ""
+    out[name] = hashlib.sha256(txt.encode()).hexdigest()
+    print(f"  {name:<10} {d['usage']['completion_tokens']:4d} tok  "
+          f"{time.time()-t0:5.1f}s  {out[name][:16]}")
+json.dump(out, open(f"{S}/cf-{NAME}.json", "w"), indent=1)
+PY
+kill "$pid" 2>/dev/null
+wait_for_no_server
