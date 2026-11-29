@@ -22,7 +22,10 @@ model-draft = /home/shoji_noguchi/models/inkling-2-mini/dspark-Inkling-2-Mini-Q8
 gpu-layers-draft = 999
 spec-draft-n-max = 3
 spec-draft-n-ubatch = 2048
+load-mode = none
 ```
+
+`load-mode = none` (from 7995b0f2d on; not yet run at 120k) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
 
 VRAM: 23.9 GB at start, up to 24.07 GB after a 120k prompt. On this card a full VRAM shows up as an illegal memory access, not an out-of-memory error; anything that adds more than ~100 MB needs a 120k run before it is kept.
 
@@ -61,6 +64,8 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 1ad6e0e89 | deferred input-upload sync in the scheduler; device waits after uploads; Q8_0 token rows gathered raw and dequantized on the device; several in-flight state copies | ABBA 2k 7114 -> 9200, 8k 10507 -> 10690, 45k 10443 -> 10990 |
 | b227a7f62 | depth mix normalizes its own result for several tokens (the norm kernel after it is gone) | pp2048 11524 -> 11791; pp4 unchanged although the fusion applies there (rms_norm kernels 140 -> 111 per 1440 launches) |
 | 2960bfe65 | server queues a device-side draft injection before waiting for the target outputs | generation 141.2 -> 144.2 (ABBA x2); the verify -> injection gap (0.46 ms of a 17.5 ms step) goes |
+| c0db1c5a7 | the GPU gathers token rows from pinned host weights in place (`-lm none`; GET_ROWS of a weights buffer only, reading host input buffers in place raced: PPL 7.8) | llama-bench pp2048 11905 -> 12410 (+4.2%), KLD 0.00214 -> 0.00209; server prefill unchanged (2k 8585 -> 8582, 8k 9693 -> 9640, 45k 9902 -> 9866), as the server already overlaps the CPU gather. Kept as the base of 7995b0f2d |
+| 7995b0f2d | the verify reads the DSpark draft tokens on the device: the draft graph writes its greedy ids to a token buffer, the server queues the verify behind the draft and reads the draft back afterwards; the draft reads back only the ids | GPU gap draft -> verify 0.65 -> 0.20 ms; ms per verify step 17.39 -> 16.99 (-2.3%, ABBA x2). Steps on the way: ids copied D2D after the graph 0.43 ms gap, -0.2%; plus id-only readback 0.38 ms |
 
 ## Tried and dropped
 
@@ -83,6 +88,8 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | CUDA host wait mode (cudaDeviceSchedule spin / yield / blocking sync vs auto) for the step syncs | generation auto 146.4/148.0, spin 143.9/147.4, yield 148.3/143.3, block 142.9/148.4 | no difference beyond noise: the host gaps of a step are not the wake-up of the sync. Patch: `~/work/inkling-tune/sched_rejected_patch.py` (env GGML_CUDA_SCHEDULE) |
 | graph reuse for the draft decode across the injection graph | not built | a reused graph still costs 0.19-0.27 ms on the host against 0.31 ms rebuilt; ~0.1 ms of a 17.4 ms step, and two live graphs need a second scheduler and compute buffer |
 | depth mix split over 8 channel blocks per token for <= 8 tokens (partial dots exchanged through global memory, one kernel) | pp4 293.8 -> 294.5, pp2048 unchanged; KLD ub4 0.00189 | the kernel ran (80 per graph) but the verify time did not move: the 0.97 ms that leaving the mixes out saves is not their parallelism. Patch: `~/work/inkling-tune/dmwide_rejected_patch.py` |
+| readers of the layer input buffer wait for the target graph, not its output copies (in 7995b0f2d) | GPU gap verify -> injection 0.21 -> 0.22 ms | no effect; kept as it is not slower. The remaining 0.2 ms is not the output copies |
+| one CUDA stream shared by the draft and target contexts (no cross-stream event waits) and host syncs on an end-of-decode event | generation 146.4 -> 145.9 (ABBA x2); GPU gaps draft->verify 0.43 -> 0.46 ms, verify->inject 0.20 -> 0.38 ms | the gaps are not event-wait latency; same-stream graphs still start ~0.45 ms apart. Patch: `~/work/inkling-tune/shared_rejected_patch.py` (env GGML_CUDA_SHARED_STREAM, LLAMA_SYNC_EVENT) |
 | subsystem left out of a 4-token graph (pp4 at depth 1024, 293.8 tok/s whole) | MoE out 517 (-5.9 ms), controller out 317.6 (-1.05 ms), depth mixes out 314 (-0.97 ms); attention out and convolutions out break the graph | measurement, not a change: where the verify time sits |
 
 ### 2026-11-27..28 (prefill kernels)
@@ -112,10 +119,13 @@ A 4-token verify (n_max 3) is ~13.65 ms of GPU time; a whole step ~17.5 ms (draf
 - dense q8_0 GEMV ~1.7 ms at ~700 GB/s.
 - the rest ~5 ms: about 24 kernels per layer pass of a few us each.
 
+Host side of a step (2026-11-30, timers in the sampler and every context sync): reading the draft tokens and building the batches take a few us. The GPU idles ~0.7 ms after the injection and ~0.63 ms after the draft. A graph starts 0.35-0.46 ms after its launch call returns whenever the queue has run empty (WSL2; hardware-accelerated GPU scheduling is already on, dxdiag), so a gap closes only when the next graph is submitted before the queue drains. Submitting the verify early (7995b0f2d) showed the rest: small copies queued after a graph delay whatever waits for it, ~30 us each; the draft's per-row output copies were most of the remaining draft -> verify gap.
+
 The next step is fewer launches per layer pass (fusing the small kernels of a layer), not faster large kernels.
 
 ## Measuring on this machine
 
+- Greedy output differs from run to run on this server, so the acceptance and the tok/s of a run move together (±3%). Compare ms per verify step instead: per prompt 320 tokens / tok/s / (draft_n / 3), `~/work/inkling-tune/stepms.py`; its spread is ~0.3%.
 - Compare builds with ABBA in one session: run-to-run and session-to-session variance is ~5%, and single mz runs have reversed conclusions twice. The first request after a server start is cold; drop it.
 - Check before every test: the build exited 0 with no `error:` line, the binary is the intended one (path, mtime, `--version` commit), and in an A/B the changed library differs between arms (md5). A failed build once left an old binary under test.
 - Set `PATH=/usr/local/cuda/bin:/usr/bin:/bin` for every cmake call; the linuxbrew toolchain breaks nvcc and links.
