@@ -77,6 +77,7 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | draft n_max 1, 2, 4, 5, 6 | 126-129, 141-142, 145-147, 142-144, 138 vs n_max 3: 149-157 | verify cost grows faster than acceptance |
 | small-token controller kernels (weights read once for all tokens) | pp4 290 -> 287 | the controller is latency-bound (two ~6 us kernels), not bandwidth-bound |
 | PDL (programmatic dependent launch) | n/a | Hopper (sm_90) and later only; the 4090 is sm_89 |
+| skip graph nodes with no elements (the recurrent-state fill, empty in a decode step: 48 launches per graph) | pp4 293.4 -> 293.0 | an empty kernel costs nothing measurable inside a CUDA graph; the ~5 us per small kernel is its work and memory latency, not the launch. Patch: `~/work/inkling-tune/zero_rejected_patch.py` |
 
 ### 2026-11-27..28 (prefill kernels)
 
