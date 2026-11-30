@@ -4,6 +4,16 @@ Inkling 2 Mini (UD-Q4_K_XL, 16.4 GiB) with the DSpark draft (Q8_0), served by ll
 
 This file records what was adopted and, just as much, what was tried and dropped, with the measurement that decided it. Numbers are server tok/s unless stated.
 
+## Fork layout
+
+The fork is split into layers over upstream 36d818e16 (rules in `FORK.md` of the fork, checked by `scripts/check-common-layer.sh`):
+
+- `common`: generic kernels, the CUDA fusion registry, background state copies, arch options (`llama_set_arch_option`) and model hooks; no model-named API.
+- `arch/inkling2` (on `common`): the Inkling 2 and DSpark graphs and `ggml/src/ggml-cuda/arch/inkling2/`.
+- `inkling-exp2` stays as the archive of the tuning history; the hashes in this file point there.
+
+`arch/inkling2` (3b6ae65cb) has the tree of 0b68a2797 plus the split, and differs from it only by refactors: ub4 KLD 0.002375 as before, pp2048 ABBA 13.0k vs 12.6k (noise), generation 166 tok/s. `common` alone runs the upstream Inkling graph at upstream speed (pp2048 2.1k vs 2.0k, generation 5 vs 5 tok/s); it first failed prefill because the positions-only `self_rel_pos` layout was on for every graph, and is now opt-in (bbb5226de).
+
 ## Production preset
 
 ```ini
