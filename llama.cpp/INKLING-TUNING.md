@@ -152,6 +152,13 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | one CUDA stream shared by the draft and target contexts (no cross-stream event waits) and host syncs on an end-of-decode event | generation 146.4 -> 145.9 (ABBA x2); GPU gaps draft->verify 0.43 -> 0.46 ms, verify->inject 0.20 -> 0.38 ms | the gaps are not event-wait latency; same-stream graphs still start ~0.45 ms apart. Again on 7995b0f2d: draft->verify 0.214 -> 0.219 ms, verify->inject 0.232 -> 0.396 ms (the verify's output copies now sit before the injection): ~0.2 ms between two graphs queued back to back is the floor here. Patches: `~/work/inkling-tune/shared_rejected_patch.py`, `shared2_rejected_patch.py` (env GGML_CUDA_SHARED_STREAM, LLAMA_SYNC_EVENT) |
 | subsystem left out of a 4-token graph (pp4 at depth 1024, 293.8 tok/s whole) | MoE out 517 (-5.9 ms), controller out 317.6 (-1.05 ms), depth mixes out 314 (-0.97 ms); attention out and convolutions out break the graph | measurement, not a change: where the verify time sits |
 
+### 2026-12-01 (adaptive drafting)
+
+| what | measured | why dropped |
+|---|---|---|
+| pause drafting while it decodes fewer tokens per second than plain steps (`--spec-adaptive`, per slot; v1: 8-step moving averages, judged every step) | ABBA, ms/token: sampled long-form 11.09 -> 10.02 (+11%), but sampled hash 9.13 -> 9.85 and greedy story 8.15 -> 9.05, prime 5.88 -> 6.39 (-4..-11%) | it paused on short dips and on the graph rebuild at each switch, while drafting was winning. Patch: `~/work/adraft/gate_v1_rejected.diff` |
+| v2: judged on totals of 32-step windows, switch steps left out, 5% margin | every prompt within noise (-3.7..+3.3%); it never paused | the upside is small: with the draft model loaded a plain step still injects into the draft (10.0 ms vs 9.36 ms without a draft model), and the greedy draft beats plain decoding even on long-form text (119-132 vs 107 tok/s); only sampled long-form (87-101) loses, by ~5%. Patch: `~/work/adraft/gate_v2_rejected.diff` |
+
 ### 2026-11-27..28 (prefill kernels)
 
 | what | measured | why dropped |
@@ -172,7 +179,7 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 
 ## Generation: where the time goes
 
-LocalMaxxing (2026-12-01, production 4daa09cf8 with its options): the canonical reasoning-v1 prompt runs at 200.8 tok/s (77% of draft tokens accepted; submitted, run cmx3m3ww100b2p701368bce46). Its decode matrix (padding text, EOS ignored, 8192 tokens, temperature 0) ran at 70 / 63 / 58 tok/s at depth 0 / 8k / 32k, with the server-side rate the same: there the draft rarely matches, and speculative decoding is slower than decoding without it (llama-bench tg64 ~109 tok/s). Open: stop drafting when acceptance stays low.
+LocalMaxxing (2026-12-01, production 4daa09cf8 with its options): the canonical reasoning-v1 prompt runs at 200.8 tok/s (77% of draft tokens accepted; submitted, run cmx3m3ww100b2p701368bce46). Its decode matrix (a long-form "history of mathematics" article, EOS ignored, 8192 tokens, the server's default temperature 0.8) ran at 70 / 63 / 58 tok/s at depth 0 / 8k / 32k, with the server-side rate the same. Not reproduced outside its client: the same request runs at 87-101 tok/s (stream, temperature 0.8) and 114-132 tok/s (temperature 0), with nvidia-smi polled every 0.5 s as the bench does, through the production router with both GPUs visible, and after a 37k-token scout request alike. The client itself (Python TUI, sampling loops) on this 1-thread server is the remaining suspect, unmeasured.
 
 A 4-token verify (n_max 3) is ~13.65 ms of GPU time; a whole step ~17.5 ms (draft 2.25 ms, host gaps ~2.4 ms).
 
