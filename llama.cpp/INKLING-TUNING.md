@@ -170,6 +170,8 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 
 ## Generation: where the time goes
 
+LocalMaxxing (2026-12-01, production 4daa09cf8 with its options): the canonical reasoning-v1 prompt runs at 200.8 tok/s (77% of draft tokens accepted; submitted, run cmx3m3ww100b2p701368bce46). Its decode matrix (padding text, EOS ignored, 8192 tokens, temperature 0) ran at 70 / 63 / 58 tok/s at depth 0 / 8k / 32k, with the server-side rate the same: there the draft rarely matches, and speculative decoding is slower than decoding without it (llama-bench tg64 ~109 tok/s). Open: stop drafting when acceptance stays low.
+
 A 4-token verify (n_max 3) is ~13.65 ms of GPU time; a whole step ~17.5 ms (draft 2.25 ms, host gaps ~2.4 ms).
 
 - MoE 5.9 ms (left-out measurement); the expert GEMV alone 4.1 ms at 764-837 GB/s, close to the ~900 GB/s the card sustains.
