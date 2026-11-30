@@ -6,6 +6,8 @@ This file records what was adopted and, just as much, what was tried and dropped
 
 ## Fork layout
 
+Write-up: "Tuning a Hybrid MoE Model on a Single eGPU: Inkling 2 Mini in llama.cpp", DOI [10.5281/zenodo.24693931](https://doi.org/10.5281/zenodo.24693931); code at tag `inkling2-paper-v1` of github.com/ngc-shj/llama.cpp.
+
 The fork is split into layers over upstream 36d818e16 (rules in `FORK.md` of the fork, checked by `scripts/check-common-layer.sh`):
 
 - `common` (9ba81a705, 6 commits): generic kernels, the generated table of arch fusions, background state copies, arch options (`llama_set_arch_option`, `--arch-option`), model hooks and graph opt-ins; no model-named API.
