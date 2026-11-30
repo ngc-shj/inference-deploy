@@ -12,7 +12,15 @@ The fork is split into layers over upstream 36d818e16 (rules in `FORK.md` of the
 - `arch/inkling2` (on `common`): the Inkling 2 and DSpark graphs and `ggml/src/ggml-cuda/arch/inkling2/`.
 - `inkling-exp2` stays as the archive of the tuning history; the hashes in this file point there.
 
-`arch/inkling2` (3b6ae65cb) has the tree of 0b68a2797 plus the split, and differs from it only by refactors: ub4 KLD 0.002375 as before, pp2048 ABBA 13.0k vs 12.6k (noise), generation 166 tok/s. `common` alone runs the upstream Inkling graph at upstream speed (pp2048 2.1k vs 2.0k, generation 5 vs 5 tok/s); it first failed prefill because the positions-only `self_rel_pos` layout was on for every graph, and is now opt-in (bbb5226de).
+`arch/inkling2` (3b6ae65cb) has the tree of 0b68a2797 plus the split, and differs from it only by refactors: ub4 KLD 0.002375 as before, pp2048 ABBA 13.0k vs 12.6k (noise), generation 166 tok/s. `common` first failed prefill because the positions-only `self_rel_pos` layout was on for every graph; it is now opt-in (bbb5226de).
+
+Upstream against the layers, each at its best fitting ubatch (server at 32k context, one prompt, DSpark n_max 3): at ub 2048 upstream's compute buffer is 13.5 GB (31.4 GB in all on the 24.5 GB card), the driver pages, and it runs 2k prefill at 34-47 tok/s and generation at 5 tok/s; the fork's is 0.8 GB.
+
+| build | best ub | llama-bench pp2048 | generation | pp4 at depth 1024 |
+|---|---|---|---|---|
+| upstream 36d818e16 | 512 | 2227 | 84-87 | 151-161 |
+| common only | 512 | 2764 | 105-107 | 157-173 |
+| arch/inkling2 | 2048 | 13095 | 162-168 | 286-310 |
 
 ## Production preset
 
