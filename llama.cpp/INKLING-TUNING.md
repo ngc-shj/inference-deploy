@@ -8,11 +8,27 @@ This file records what was adopted and, just as much, what was tried and dropped
 
 The fork is split into layers over upstream 36d818e16 (rules in `FORK.md` of the fork, checked by `scripts/check-common-layer.sh`):
 
-- `common`: generic kernels, the CUDA fusion registry, background state copies, arch options (`llama_set_arch_option`) and model hooks; no model-named API.
-- `arch/inkling2` (on `common`): the Inkling 2 and DSpark graphs and `ggml/src/ggml-cuda/arch/inkling2/`.
-- `inkling-exp2` stays as the archive of the tuning history; the hashes in this file point there.
+- `common` (9ba81a705, 6 commits): generic kernels, the generated table of arch fusions, background state copies, arch options (`llama_set_arch_option`, `--arch-option`), model hooks and graph opt-ins; no model-named API.
+- `arch/inkling2` (4daa09cf8, on `common`): the Inkling 2 and DSpark graphs and `ggml/src/ggml-cuda/arch/inkling2/`.
+- `inkling-exp2` stays as the archive of the tuning history, with its original commit trailers; the hashes in this file point there.
 
-`arch/inkling2` (3b6ae65cb) has the tree of 0b68a2797 plus the split, and differs from it only by refactors: ub4 KLD 0.002375 as before, pp2048 ABBA 13.0k vs 12.6k (noise), generation 166 tok/s. `common` first failed prefill because the positions-only `self_rel_pos` layout was on for every graph; it is now opt-in (bbb5226de).
+The split first failed prefill on `common` alone because the positions-only `self_rel_pos` layout was on for every graph; it is opt-in now.
+
+A review of the split (2026-12-01) found faults that were also in production 0b68a2797; all fixed and tested:
+
+| what | fix | evidence |
+|---|---|---|
+| a background state copy could write into a buffer after it was freed, reused or cleared (failed save, `llama_memory_clear(data)`, checkpoint dropped by prompt clear, restore, context shift, LoRA change) | copies tracked by the host range they write; freeing, reusing or reading a range waits for them; a failed save discards its copy | `tests/test-state-lifetime.cpp` holds the copies at a test hook: all 3 cases fail on the old code, pass now (CUDA, 167 MB checkpoints); server stress with cancels, checkpoint restores and slot save/restore, no errors |
+| FP16 KQ accumulation (d2963064c) and exact OUT_PROD were on for every model | only where the graph asks (`fa_prec_acc`, `ggml_prec_set_acc` on OUT_PROD); Inkling and DSpark ask | Inkling ub4 KLD 0.002375 unchanged |
+| arch fusions did not all check that skipped nodes are unused outside (MUL -> L2_NORM) | `ggml_cuda_fusion_range_ok()` before every launch | 0 fusions rejected on Inkling (ub4, ub512); the first version rejected two (a view of q, the depth-mix norm) and moved KLD to 0.002438, which is how it was found |
+| the MoE block summed the slots with atomics (bda57da18): prefill not reproducible, ub512 KLD 0.00221-0.00239 run to run | fixed-order sum by default; `--arch-option inkling2.moe_sum_any_order=1` for the atomic one | default ub512 KLD 0.002160 every run; pp2048 11.9k default vs 12.4k with the atomic sum |
+| the fused SiLU * mul that also wrote q8_1 blocks (dc9b79e63) changed LFM2-1.2B greedy text against upstream | dropped (Inkling KLD unchanged) | bisected: off -> LFM2 matches upstream; the q8_1 reuse across products stays (matches) |
+| checkpoint thresholds tuned for Inkling (396b3b37b, c188c9173, f36c8fa98) applied to every model | `--checkpoint-min-pos 512 --checkpoint-end-gap 1024`, default 0 = upstream policy | |
+| static builds dropped the arch fusions (static registration) | table generated at configure time, sorted by name | |
+
+Other models on the final layers: LFM2-1.2B, Llama-3.2-1B, Qwen3-1.7B Q8_0 and Qwen3-0.6B BF16 give upstream's logits (KLD against upstream at the storage noise of the check, 0.00005 max, the same as upstream against itself; ub512 and ub4) and the same greedy text byte for byte (5 prompts x 384 tokens) on `common` and on `arch/inkling2`.
+
+Inkling on `arch/inkling2` with the production options (`--arch-option inkling2.moe_sum_any_order=1 --checkpoint-min-pos 512 --checkpoint-end-gap 1024`), ABBA against 0b68a2797: prefill 2k 9520/9571 vs 9407/9558, 8k 10504/9877 vs 9779/10291, generation 167-171 vs 169-173 (first prompt; acceptance equal), 45k 10147/9371 vs 9835/10146, 120k 8513/8500 vs 8546/8495; VRAM 23894 MiB at start and 24064 MiB peak through 120k on both, no CUDA errors. Without the options: 2k 7867, 8k 9329.
 
 Upstream against the layers, each at its best fitting ubatch (server at 32k context, one prompt, DSpark n_max 3): at ub 2048 upstream's compute buffer is 13.5 GB (31.4 GB in all on the 24.5 GB card), the driver pages, and it runs 2k prefill at 34-47 tok/s and generation at 5 tok/s; the fork's is 0.8 GB.
 
@@ -21,6 +37,8 @@ Upstream against the layers, each at its best fitting ubatch (server at 32k cont
 | upstream 36d818e16 | 512 | 2227 | 84-87 | 151-161 |
 | common only | 512 | 2764 | 105-107 | 157-173 |
 | arch/inkling2 | 2048 | 13095 | 162-168 | 286-310 |
+
+(arch/inkling2 here before the review fixes, with the atomic MoE sum; with the fixed-order default pp2048 is 11.9k.)
 
 ## Production preset
 
@@ -41,7 +59,12 @@ gpu-layers-draft = 999
 spec-draft-n-max = 3
 spec-draft-n-ubatch = 2048
 load-mode = none
+arch-option = inkling2.moe_sum_any_order=1
+checkpoint-min-pos = 512
+checkpoint-end-gap = 1024
 ```
+
+The last three need a build of `arch/inkling2` from 4daa09cf8 on (older builds do not know them). `inkling2.moe_sum_any_order=1` trades bitwise-reproducible prefill for ~5% speed; leave it out for reproducible output.
 
 `load-mode = none` (from 7995b0f2d on; router check on the fork build: VRAM 23896 -> 24054 MiB after 120k as before, pp 120k 8243, 2k 8154, generation 163-169, no CUDA errors) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
 
