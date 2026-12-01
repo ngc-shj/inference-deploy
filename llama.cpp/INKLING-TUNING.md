@@ -164,6 +164,8 @@ Round of 2026-12-01 (4daa09cf8 -> f500aff24): tg128 at depth 1024 109.7 -> 116.3
 |---|---|---|
 | q8_1 copy of an output written by the kernel that makes it (depth mix and control norms, sigmoid gate), registered in the mmvq q8 copy so the next product skips its quantize launch | quantize_q8_1 launches 544 -> 212 (tg2), KLD equal to the last digit; tg128 113.03 -> 112.11 (medians) | no gain: the work moved into single-block tails of the producers. Found on the way: the mmvq q8 buffer is made only outside a graph capture, so Inkling decode never had it. Patch: `~/work/adraft/q8_epilogue_rejected.diff` |
 | control mix with four channels per warp, the fence only on lanes that wrote | +0.86% then -0.2% in two A/Bs of 30 | within noise. Patch: `~/work/adraft/mix4_fence_rejected.diff` |
+| the relative-bias mask kernel of decode (46 per token) taken into the FA vector kernel | priced in place: the mask kernels cost within noise (-85 us +-130) | nothing to win; the vector kernel keeps its dense mask |
+| FA parallel blocks for <= 4 tokens set by hand (12 / 16 / 24 against the heuristic) | pp4 medians of 60: depth 1024 320.7 -> 323.2-325.4, depth 8192 312.2 -> 312.9-315.7 | +0.3..1.5%, at the A/B noise; would need an arch hook into the common heuristic |
 | priced in place on 4921039cd (each launch of a family repeated once, tg128 medians): depth mix 584 us of 8.9 ms per token, controls 408 (mix 306, down 140), FA 382-672, convolutions 129-215, MUL_MAT 1837 (L2-warm repeats, an underestimate), rms_norm / cpy / softmax / argsort / set_rows within noise | | measurement: which small kernels cost; removing a launch alone buys ~0.5 us, cost is the serial work inside |
 
 ### 2026-12-01 (adaptive drafting)
