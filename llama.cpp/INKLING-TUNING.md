@@ -116,6 +116,12 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 396b3b37b | server: no checkpoint break in the first 512 prompt tokens (a 2051-token prompt ran as 3 + 2044 + 4; the 3-token batch's fresh graph cost ~40 ms of host time with the device idle) | prefill ABBA 2k 9077 -> 9773 (+7.7%), 8k 10071 -> 10026, 45k 10154 -> 10208 |
 | 20ded7b6a | the DSpark rnn head builds its sampled draws only for probabilistic drafting (greedy drafting, the default, discarded three top-k-of-64 over 200k, sorts and softmaxes per draft); the device-token sampler is greedy alone | ms per verify step 16.08 -> 15.77 (-1.9%, ABBA x2), generation 153.8 -> 159.4. The draft graph: 3 layers (264 MB Q8_0), the target's 201k lm head (492 MB Q8_0) and a 102 MB bf16 Markov projection per block token, ~1.07 GB read, ~1.2 ms at 900 GB/s against 2.15 ms measured before |
 | 348602900 | BF16 GEMV of short rows (K <= 1024, one column) with a warp per four rows: the DSpark Markov projection (K 256, 200k rows) ran one block per row at ~640 GB/s | draft GPU 1.84 -> 1.77 ms, step 16.12 -> 16.03 ms (ABAB, env switch); test-backend-ops bf16 MUL_MAT 241/241. Draft after it: lm head 0.53 ms at ~940 GB/s (no headroom), layers and Markov GEMVs 750-880 GB/s, the rest (~0.6 ms) is ~150 small kernels |
+| 713e0c301 | decoding (<= 64 tokens): the q, k and v controls of a looped layer next to each other in the graph and run as one launch each for the down projection and the mix (job index in blockIdx.z, h in pool scratch, a clash check on every pair of jobs) | launches per token 1735 -> 1650; tg128 108.9 -> 111.1; pp2048 unchanged (the reorder is limited to <= 64 tokens, ub512 KLD 0.002160 exact) |
+| 4921039cd | the rms_norm*w after each gated control done by the control's mix kernel: the last block of a row (a counter per row, reset by that block) sums the blocks' squares in block order and writes the normalized row | rms_norm launches 479 -> 191 (tg2); tg128 111.05 -> 111.62 (6 alternating pairs, 5 won); KLD ub4 0.002364 -> 0.002478 (within +-0.00023) |
+| ddfcd518a | one token with the norm of its result goes through the one-pass depth mix kernel too (the older kernel gave each logit one warp walking the row: 18 logits over 8 warps, three rounds of 72 loads) | tg128 111.9 -> 115.1 (per-rep medians, 30 each); KLD ub1 0.002042 -> 0.002027 |
+| f500aff24 | the control's down projection in one float4 pass: the norms factor out of the two half dots, one reduction instead of three | tg128 115.73 -> 116.26; KLD within noise |
+
+Round of 2026-12-01 (4daa09cf8 -> f500aff24): tg128 at depth 1024 109.7 -> 116.3 (+6.1%, medians of 30 per-rep samples); pp4 at depth 1024, the verify step, 316.5 -> 321.3 (60 samples each, the gain is all from 713e0c301); pp2048 8.6-8.7k -> 9.0k.
 
 ## Tried and dropped
 
@@ -151,6 +157,14 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | attention at depth (120k prefill, per 2048-token ubatch) | 177 ms at depth 8k to 304 ms at 112k, 1.27 ms per 1k of depth = ~158 TFLOPS on the 8 full-attention layers (24 heads x 128) | measurement: about half the FP16-accumulate tensor peak, with the mask and KV writes in the slope too; FA was tuned before (see 2026-11-27..28) |
 | one CUDA stream shared by the draft and target contexts (no cross-stream event waits) and host syncs on an end-of-decode event | generation 146.4 -> 145.9 (ABBA x2); GPU gaps draft->verify 0.43 -> 0.46 ms, verify->inject 0.20 -> 0.38 ms | the gaps are not event-wait latency; same-stream graphs still start ~0.45 ms apart. Again on 7995b0f2d: draft->verify 0.214 -> 0.219 ms, verify->inject 0.232 -> 0.396 ms (the verify's output copies now sit before the injection): ~0.2 ms between two graphs queued back to back is the floor here. Patches: `~/work/inkling-tune/shared_rejected_patch.py`, `shared2_rejected_patch.py` (env GGML_CUDA_SHARED_STREAM, LLAMA_SYNC_EVENT) |
 | subsystem left out of a 4-token graph (pp4 at depth 1024, 293.8 tok/s whole) | MoE out 517 (-5.9 ms), controller out 317.6 (-1.05 ms), depth mixes out 314 (-0.97 ms); attention out and convolutions out break the graph | measurement, not a change: where the verify time sits |
+
+### 2026-12-01 (decode kernels)
+
+| what | measured | why dropped |
+|---|---|---|
+| q8_1 copy of an output written by the kernel that makes it (depth mix and control norms, sigmoid gate), registered in the mmvq q8 copy so the next product skips its quantize launch | quantize_q8_1 launches 544 -> 212 (tg2), KLD equal to the last digit; tg128 113.03 -> 112.11 (medians) | no gain: the work moved into single-block tails of the producers. Found on the way: the mmvq q8 buffer is made only outside a graph capture, so Inkling decode never had it. Patch: `~/work/adraft/q8_epilogue_rejected.diff` |
+| control mix with four channels per warp, the fence only on lanes that wrote | +0.86% then -0.2% in two A/Bs of 30 | within noise. Patch: `~/work/adraft/mix4_fence_rejected.diff` |
+| priced in place on 4921039cd (each launch of a family repeated once, tg128 medians): depth mix 584 us of 8.9 ms per token, controls 408 (mix 306, down 140), FA 382-672, convolutions 129-215, MUL_MAT 1837 (L2-warm repeats, an underestimate), rms_norm / cpy / softmax / argsort / set_rows within noise | | measurement: which small kernels cost; removing a launch alone buys ~0.5 us, cost is the serial work inside |
 
 ### 2026-12-01 (adaptive drafting)
 
@@ -190,7 +204,7 @@ A 4-token verify (n_max 3) is ~13.65 ms of GPU time; a whole step ~17.5 ms (draf
 
 Host side of a step (2026-11-30, timers in the sampler and every context sync): reading the draft tokens and building the batches take a few us. The GPU idles ~0.7 ms after the injection and ~0.63 ms after the draft. A graph starts 0.35-0.46 ms after its launch call returns whenever the queue has run empty (WSL2; hardware-accelerated GPU scheduling is already on, dxdiag), so a gap closes only when the next graph is submitted before the queue drains. Submitting the verify early (7995b0f2d) showed the rest: small copies queued after a graph delay whatever waits for it, ~30 us each; the draft's per-row output copies were most of the remaining draft -> verify gap.
 
-The next step is fewer launches per layer pass (fusing the small kernels of a layer), not faster large kernels.
+The next step is less serial work per layer pass, not faster large kernels. Fewer launches alone did not pay (2026-12-01): a launch inside the graph costs ~0.5 us, and folding a kernel into a neighbour's single-block tail moves its time there; what paid was spreading single-block work (the depth mix) and fewer passes inside a kernel. Plain decode reads ~4.0 GB per token (Q8_0 experts in this UD-Q4_K_XL, 41 MB per layer pass, 48 passes), ~4 ms at the card's bandwidth against 8.6 ms.
 
 ## Measuring on this machine
 
@@ -204,5 +218,7 @@ The next step is fewer launches per layer pass (fusing the small kernels of a la
 - GPU idle between graphs: record CUDA events around every graph compute with host timestamps (env-gated). This found the 11-24 ms gaps that host timers did not show.
 - nsys does not record kernel activity here (WSL2, driver 13.3 newer than the profiler's CUPTI; graph node tracing fails). ncu works but times each kernel in isolation, with a ~6.5 us floor; read it for large kernels and bandwidth (`dram__bytes_read.sum`), not for small ones. Restrict ncu runs with `--kernel-name`; metric runs over 1400 kernels hit a 50-minute timeout.
 - Event-per-node timing without CUDA graphs is unreliable on WSL2: the driver submits in batches and small ops show 70-110 us spikes.
+- In-graph cost of one kernel family: launch each of its kernels twice (env-gated, `~/work/adraft/dup_patch.py`) and compare tg128 medians; the repeat finds its weights in L2, so bandwidth-bound kernels come out low.
+- Compare small decode changes by the median of per-rep samples (`llama-bench -o jsonl`, `samples_ts`), arms alternating (`~/work/adraft/abmed.sh`): single reps collapse to ~40 tok/s now and then, which wrecks a mean; two A/Bs of 30 still differ by ~0.8%.
 - In-graph cost of a subsystem: leave it out of the graph (env-gated in the model) and compare pp4 at depth 1024.
 - `pgrep -f` / `pkill -f` from an ssh command line match that command line; kill by PID.
