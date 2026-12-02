@@ -70,7 +70,7 @@ The last three need a build of `arch/inkling2` from 4daa09cf8 on (older builds d
 
 `load-mode = none` (from 7995b0f2d on; router check on the fork build: VRAM 23896 -> 24054 MiB after 120k as before, pp 120k 8243, 2k 8154, generation 163-169, no CUDA errors) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
 
-VRAM: 23.9 GB at start, up to 24.07 GB after a 120k prompt. On this card a full VRAM shows up as an illegal memory access, not an out-of-memory error; anything that adds more than ~100 MB needs a 120k run before it is kept.
+VRAM (2026-12-02): on WSL the local budget of the 4090 is 22993 MiB (cudaMemGetInfo free at start), but cudaMalloc overcommits far past it (a probe reached 58 GB) and the excess is demoted to system memory: production at ~23.5 GB was slower than a test server and failed to load the draft now and then. Tracked device allocations of the preset after bbcb9db86: 22726 MiB, plus ~200 MiB of lazily loaded modules. Freed memory comes back lazily (minutes) after a process exits; running full-VRAM jobs back to back restarted WSL twice after overcommit probes and once after a memory audit. Before:  On this card a full VRAM shows up as an illegal memory access, not an out-of-memory error; anything that adds more than ~100 MB needs a 120k run before it is kept.
 
 ## Where it stands (fork 1ad6e0e89)
 
@@ -134,6 +134,9 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 8423cc53a | the F32 router (128 x 2304) of a 2..8-token batch on one block per row (the matrix kernel ran 4 blocks: 9.8 us per pass, ~120 GB/s) | 4.2 us per pass; verify graph 12001 -> 11727 us; KLD ub4 0.002382 -> 0.002255 (summation order), ub1/ub512 unchanged |
 | 92a79d70f | the pass-wide message mix only for batches of <= 64 tokens | a9dfdb66b had grown the 2048-token compute buffer 782 -> 1925 MiB, and the 131072-context production preset no longer fit (the draft model failed to load) |
 | 5c8e8f3a1 | a second scheduler and compute buffer for the batches with outputs (llama_set_graph_per_outputs), used by the DSpark draft context: its injection and draft block graphs are both reused instead of rebuilt, reallocated (with a host sync) and recaptured every step | host time on the draft path ~350 us per step (build 40, alloc 205, CUDA graph 104); ms per step 13.06 -> 12.61, 12.93 -> 12.58, 12.92 -> 12.72; +10 MiB |
+| 61210251a, 224dd1e02 | the q/rel/gate parts of every layer in host memory, only their stack on the device; the DSpark Markov embedding (markov_w1) with the input layer (host) | production preset at 131072 context: 24112 -> 23023 MiB of tracked device allocations (MALLOCBT); KLD identical |
+| d7de31f68 | the SWA k and v parts in host memory too; the layers that take k and v from different inputs read row views of the stacked kv (leaves, not VIEW nodes); the loop model re-shares its physical layers after post_load_tensors | 23023 -> 22919 MiB; KLD identical, decode ABBA neutral. A first version left the looped layers on the host parts: 40 graph splits, +42 MiB compute buffer |
+| bbcb9db86 | the prefill bias table in 256-token chunks into one F16 table (a REPEAT the CUDA backend skips; each chunk copies into a view of the previous one so every view is consumed; built from build_attn after q, k, v and r so the qkvr tail fusion still matches) | at the 781.6 MiB peak only 600 MiB was live: the F32 projection (193.5 MiB, never written by the fused kernel), its F16 copy (96.8) and 181 MiB of holes. Compute buffer 781.6 -> 588.1 MiB, preset 22919 -> 22726 MiB; PPL ub 2048 and KLD identical, fused and unfused; decode neutral, pp8192 within noise. Chunk 512: +18 MiB, 1024: +97 MiB |
 
 Round of 2026-12-02 (f500aff24, the production build, -> 8423cc53a), test server with production options, 3 alternating rounds, ms per verify step: greedy 15.34-15.40 -> 13.37-13.46 (prime 181 -> 204, hash 131 -> 148, math 132 -> 157 tok/s); temperature 0.8: 17.62-17.86 -> 13.44-13.68 (prime 140 -> 180, hash 116 -> 155, math 106 -> 134 tok/s).
 
@@ -215,6 +218,14 @@ Per step (prime, greedy, CUPTI with runtime API and memcpy records, `~/work/arch
 | router of the 4-token verify through the vector GEMV | +2.6 us per pass | the vector kernel is slower at 4 columns. Patch: `~/work/arch/router_mmvf_slower.diff` |
 | draft n_max 2..6 on 3129bf1f2 (server, 320 tokens, greedy; prime / hash / math) | 2: 167.0 / 134.1 / 131.2; 3: 181.2 / 130.1 / 134.8; 4: 175.9 / 117.1 / 120.7; 5: 163.8 / 114.2 / 110.3; 6: 165.6 / 115.5 / 108.1 | n_max 3 stays |
 | `--spec-draft-p-min` > 0 with the production DSpark draft | ~121 tok/s on every prompt (n_max 3, p_min 0: 151 mean) | the draft GGUF has no confidence head: the server logs `DSpark draft has no confidence head` and runs without speculation |
+
+### 2026-12-02 (VRAM)
+
+| what | measured | why dropped |
+|---|---|---|
+| bias-table sub in place / ops in place around the table | prefill slower (fusions stopped matching); with the matcher fixed the buffer did not shrink | the peak is the F32 projection and fragmentation, not the sub |
+| table chunks written into a leaf (or REPEAT) through unchained CPY views | compute buffer 5.2-5.5 GB | a leaf is never freed, and a CPY view without a consumer keeps its source alive; fixed in bbcb9db86 by chaining the views |
+| context 98304 | | the context is not to be cut |
 
 ### 2026-12-01 (adaptive drafting)
 
