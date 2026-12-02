@@ -2,8 +2,7 @@
 # the rows of the target lm head for that set as the draft output, and d2t (draft row -> target token id); bytes are
 # copied, nothing is requantized. usage: draft_subset.py draft.gguf target.gguf ids.json out.gguf
 import sys, json, numpy as np
-sys.path.insert(0, "/home/shoji_noguchi/src/llama-layers/gguf-py")
-import gguf
+import gguf  # pip install gguf, or PYTHONPATH=<llama.cpp>/gguf-py
 
 draft, target, ids_path, out = sys.argv[1:5]
 S = np.array(sorted(set(json.load(open(ids_path)))), dtype=np.int64)
