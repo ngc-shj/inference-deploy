@@ -120,6 +120,20 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 4921039cd | the rms_norm*w after each gated control done by the control's mix kernel: the last block of a row (a counter per row, reset by that block) sums the blocks' squares in block order and writes the normalized row | rms_norm launches 479 -> 191 (tg2); tg128 111.05 -> 111.62 (6 alternating pairs, 5 won); KLD ub4 0.002364 -> 0.002478 (within +-0.00023) |
 | ddfcd518a | one token with the norm of its result goes through the one-pass depth mix kernel too (the older kernel gave each logit one warp walking the row: 18 logits over 8 warps, three rounds of 72 loads) | tg128 111.9 -> 115.1 (per-rep medians, 30 each); KLD ub1 0.002042 -> 0.002027 |
 | f500aff24 | the control's down projection in one float4 pass: the norms factor out of the two half dots, one reduction instead of three | tg128 115.73 -> 116.26; KLD within noise |
+| 35b4ab187 | the CUDA graph is not cut into a new 512-node chunk while a side-stream fork is open | a fork left unjoined at a chunk boundary broke the capture |
+| 9025234aa | at each decode attention (<= 4 tokens) a side stream prefetches the next pass's dense weights (MUL_MAT weights from after this pass's MoE to the next MoE, <= 48 MiB) into L2 with `prefetch.global.L2::evict_last`; joined at the next attention | tg128 119.4 -> 126.7, pp4 328 -> 352.8, KLD identical. Per pass (CUPTI): GEMVs 36.9 -> 33.7 us, gaps between kernels 25.4 -> 4.2 us; flash attention beside it 7.9 -> 14.7 us |
+| 4ee3fc1df | MoE GEMV (<= 16 tokens) copies the ids and expert scales to pool memory when dst overlaps them | crash at ub 4 with the prefetch's tensor lifetimes |
+| a9dfdb66b | the loop messages of all looped layers as one stacked weight, mixed once per pass instead of per layer (env LLAMA_INKLING_PER_LAYER_MSG restores the old path) | tg128 127.2 -> 129.1, pp4 352.4 -> 357.4 |
+| 3129bf1f2 | prefetch width 16 blocks for one token, 64 for the verify | tg 116.1 -> 117.2 (session baseline had drifted to ~116); pp4 unchanged |
+| 4c5a80b2f | small async host<->device copies of a stream run as one kernel at its next operation (uploads <= 64 KiB staged in pinned memory, reads <= 256 B into pinned memory); GPU stores to host memory run at ~0.8 GB/s here, so larger reads keep the copy engine | server ms per step (4 rounds) 14.75 -> 14.19, 14.82 -> 14.25, 14.91 -> 14.41; KLD unchanged |
+| 850575f26 | DSpark: the injection writes its h_nextn rows to the draft context's device buffer and the draft graph reads the anchor state there (llama_set_embeddings_nextn_dev_self), no 36 KB read back | greedy drafts identical; ms per step within noise (14.49 -> 14.15, 14.08 -> 14.18, 14.30 -> 14.25); the base for queueing the draft without the host |
+| 17d736a1b | full-vocabulary sampler rows (temperature without a truncating sampler, the server default) stay on the device until read; common_sampler builds its candidate array only when asked | temperature 0.8: ms per step 16.18 -> 14.15, 16.16 -> 14.10, 16.22 -> 14.16 (a 4-token verify moved 6.4 MB back per step); same seed gives identical text and top logprobs with LLAMA_EAGER_SAMPLING |
+| b667dbe1e | argmax of up to 32 rows of >= 32768 columns split over 64 blocks per row (one block per row took 27 us for a 200k logits row; the DSpark draft takes six per step) | draft graph 1840 -> 1698 us; test-backend-ops vocabulary-sized ARGMAX cases |
+| c8d8e79f3 | a greedy DSpark block with the state on the device uploads no host state rows (they were all zero) | draft graph 1698 -> 1659 us |
+| 0b94ffae7 | a registered fusion that computes node i alone (returns 0) is no longer computed a second time by the generic path | latent: the earlier router-to-mmvf experiment had measured this double work |
+| 8423cc53a | the F32 router (128 x 2304) of a 2..8-token batch on one block per row (the matrix kernel ran 4 blocks: 9.8 us per pass, ~120 GB/s) | 4.2 us per pass; verify graph 12001 -> 11727 us; KLD ub4 0.002382 -> 0.002255 (summation order), ub1/ub512 unchanged |
+
+Round of 2026-12-02 (f500aff24, the production build, -> 8423cc53a), test server with production options, 3 alternating rounds, ms per verify step: greedy 15.34-15.40 -> 13.37-13.46 (prime 181 -> 204, hash 131 -> 148, math 132 -> 157 tok/s); temperature 0.8: 17.62-17.86 -> 13.44-13.68 (prime 140 -> 180, hash 116 -> 155, math 106 -> 134 tok/s).
 
 Round of 2026-12-01 (4daa09cf8 -> f500aff24): tg128 at depth 1024 109.7 -> 116.3 (+6.1%, medians of 30 per-rep samples); pp4 at depth 1024, the verify step, 316.5 -> 321.3 (60 samples each, the gain is all from 713e0c301); pp2048 8.6-8.7k -> 9.0k.
 
@@ -171,6 +185,30 @@ Round of 2026-12-01 (4daa09cf8 -> f500aff24): tg128 at depth 1024 109.7 -> 116.3
 | L2 policy: persisting L2 (48 MiB), evict-first MoE expert loads, demoting the previous prefetch's lines to evict_normal | q/rel/gate 940 -> 1583 GB/s, k+v 866 -> 1128; but flash attention 14.7 -> 28.0 us per pass while the prefetch overlaps it; tg 115.2 -> 111.4, pp4 320.3 -> 310.7. Started later (after the attention) it competes with the MoE: tg 98 | the side-stream prefetch shares memory and SMs with whatever runs beside it; no placement won. Patch: `~/work/arch/l2_policy_experiments.diff` |
 | prefetch kernel on the main stream | 24.5 us per pass on the critical path: tg 115.6 -> 103.9 | hint issue is throttled by the memory queues |
 | priced in place on 4921039cd (each launch of a family repeated once, tg128 medians): depth mix 584 us of 8.9 ms per token, controls 408 (mix 306, down 140), FA 382-672, convolutions 129-215, MUL_MAT 1837 (L2-warm repeats, an underestimate), rms_norm / cpy / softmax / argsort / set_rows within noise | | measurement: which small kernels cost; removing a launch alone buys ~0.5 us, cost is the serial work inside |
+
+### 2026-12-02 (the step around the kernels)
+
+Per step (prime, greedy, CUPTI with runtime API and memcpy records, `~/work/arch/stepapi.sh`, `stephost.py`): verify 11.5 ms, draft 1.7-1.9 ms, injection 0.07 ms, GPU idle 2.1 ms before 4c5a80b2f and ~1.1 ms after it. Two graphs queued back to back start 8 us apart; a launch into an idle GPU starts 75-190 us after the call; a kernel <-> host round trip through mapped memory takes 7 us (`gl.cu`).
+
+| what | measured | why dropped |
+|---|---|---|
+| rejection sampling of a probabilistic draft on the device (p of the draft token, residual mass and a residual draw per verify row, `llama_set_spec_verify`) | the production draft is greedy, so the server never ran it; probabilistic drafting at temperature 0.8: 14.5-15.4 vs greedy 13.7-14.2 ms per step | no user. Diff: `~/work/arch/specverify/full.diff` |
+| attention weights prefetched again right after a verify MoE (the MoE, ~100 MB, streams the attention-time prefetch out of L2) | q/rel/gate 17.1 -> 15.2 us, wo 10.2 -> 9.4 us, but the MoE weighted reduction after it 1.8 -> 5.7 us; verify 11727 -> 11726-11731 us | the gain moves to the kernels it competes with. Diff: `~/work/arch/postmoe_prefetch_nogain.diff` |
+| uploads up to 2 MiB staged so the scheduler skips its upload wait; the end of a server yield not waiting for an idle worker thread | host lap after the verify 159 -> 16 us; ms per step within noise in both A/Bs | the remaining waits are the draft graph's re-reservation (it alternates with the injection in one scheduler) and launches into an idle GPU. Diff: `~/work/arch/staged_yield_nogain.diff` |
+
+### 2026-12-02 (single-GPU data flow)
+
+| what | measured | why dropped |
+|---|---|---|
+| attention input split over two streams (q/rel/gate beside k/v) | pp4 354.1 / 354.0, tg 126.3 / 126.6 | no gain; a branch starts 9-13 us late. Patch: `~/work/arch/flow_attn_input_nogain.diff` |
+| own decode flash attention, third version | 22.6 us per pass beside the prefetch, upstream vector kernel 14.7 | slower. Patch: `~/work/arch/attn_decode3_rejected.diff` |
+| next pass's KV rows in the prefetch | flash attention unchanged | it competes for DRAM bandwidth, not for L2 space. Patch: `~/work/arch/kv_blocks_experiment.diff` |
+| one persistent kernel per pass (grid.sync between ops), microbenchmark | per op: elementwise 2.2-2.4 us vs 2.9 in a graph, 128x2304 GEMV 3.7-4.0 vs 4.5 | not built: ~0.6 us per op, ~8% of a token at best. An op's floor is the L2 write, sync and re-read, which stays |
+| conv after attention and the depth mix in one kernel | 11.7 -> 12.3 us per pass | the conv ran on 18 blocks, now one; the saved launch is paid back. Patch: `~/work/arch/conv_mix_nogain.diff` |
+| control kernel that reads its weights once for 4 tokens | 13.7 -> 16.6 us, output identical | fewer blocks, less parallelism. Patch: `~/work/arch/control_mt_slower.diff` |
+| router of the 4-token verify through the vector GEMV | +2.6 us per pass | the vector kernel is slower at 4 columns. Patch: `~/work/arch/router_mmvf_slower.diff` |
+| draft n_max 2..6 on 3129bf1f2 (server, 320 tokens, greedy; prime / hash / math) | 2: 167.0 / 134.1 / 131.2; 3: 181.2 / 130.1 / 134.8; 4: 175.9 / 117.1 / 120.7; 5: 163.8 / 114.2 / 110.3; 6: 165.6 / 115.5 / 108.1 | n_max 3 stays |
+| `--spec-draft-p-min` > 0 with the production DSpark draft | ~121 tok/s on every prompt (n_max 3, p_min 0: 151 mean) | the draft GGUF has no confidence head: the server logs `DSpark draft has no confidence head` and runs without speculation |
 
 ### 2026-12-01 (adaptive drafting)
 
