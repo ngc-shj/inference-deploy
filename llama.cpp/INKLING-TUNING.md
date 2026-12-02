@@ -137,6 +137,13 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 61210251a, 224dd1e02 | the q/rel/gate parts of every layer in host memory, only their stack on the device; the DSpark Markov embedding (markov_w1) with the input layer (host) | production preset at 131072 context: 24112 -> 23023 MiB of tracked device allocations (MALLOCBT); KLD identical |
 | d7de31f68 | the SWA k and v parts in host memory too; the layers that take k and v from different inputs read row views of the stacked kv (leaves, not VIEW nodes); the loop model re-shares its physical layers after post_load_tensors | 23023 -> 22919 MiB; KLD identical, decode ABBA neutral. A first version left the looped layers on the host parts: 40 graph splits, +42 MiB compute buffer |
 | bbcb9db86 | the prefill bias table in 256-token chunks into one F16 table (a REPEAT the CUDA backend skips; each chunk copies into a view of the previous one so every view is consumed; built from build_attn after q, k, v and r so the qkvr tail fusion still matches) | at the 781.6 MiB peak only 600 MiB was live: the F32 projection (193.5 MiB, never written by the fused kernel), its F16 copy (96.8) and 181 MiB of holes. Compute buffer 781.6 -> 588.1 MiB, preset 22919 -> 22726 MiB; PPL ub 2048 and KLD identical, fused and unfused; decode neutral, pp8192 within noise. Chunk 512: +18 MiB, 1024: +97 MiB |
+| 5a56a6baf | the CUDA graph is cut into chunks where the L2 prefetch joins its fork (it never had a node without an open fork, so the ~1730-kernel verify went out as one cudaGraphLaunch of ~1.6 ms on the host, the GPU idle ~480 us after the draft plus a ~270 us stall inside); after a cut the fork moves to the next node (a chunk that starts with a fork starts ~100 us late); default chunk 2048 nodes | ms per verify step 12.96 -> 12.87, 13.13 -> 12.93, 13.03 -> 12.97; tg128 132.5 -> 134.3 |
+| ec48d72d5 | server: the end of a yield does not wait for an idle worker thread (two thread wake-ups, ~130 us, after the verify and around the draft; the earlier try was hidden by the draft graph re-reservation that 5c8e8f3a1 removed) | host after the verify sync 131 -> 14 us, draft launch 145 -> 71 us; ms per step 12.92 -> 12.76, 13.00 -> 12.83, 12.92 -> 12.80 |
+| cf0a51220 | the attention gate is read as a view of the stacked q/rel/gate product (a CONT per pass) | 4-token graph 1522 -> 1475 kernels, ~60 us less per verify |
+| 8d629fc70 | one main CUDA stream per device for all backend contexts: a kernel queued behind an event of another stream starts ~200-230 us late under WSL (11 us in order, `~/work/arch/mb/xs.cu`), and the injection and draft waited on the verify that way; each context synchronizes on a done event recorded where another context starts queueing | GPU idle per step 1.10 -> 0.91 ms; ms per step 12.76 -> 12.67, 12.81 -> 12.73, 12.93 -> 12.80; temperature 0.8 and prefill 8k/30k unchanged |
+| a93f0b228 | a few-token tiled MoE keeps its src1, ids and scale allocated until the fused scale MUL (the output was placed over the dead src1, so the kernel copied it first) | 4-token graph 1475 -> 1439 kernels; ub 2048 compute buffer unchanged |
+
+Production cf0a51220 (lmx, 8 runs each): ms per verify step 13.41 -> 13.18 against bbcb9db86; tok/s 246-255 on the last four (acceptance 73-80%).
 
 Round of 2026-12-02 (f500aff24, the production build, -> 8423cc53a), test server with production options, 3 alternating rounds, ms per verify step: greedy 15.34-15.40 -> 13.37-13.46 (prime 181 -> 204, hash 131 -> 148, math 132 -> 157 tok/s); temperature 0.8: 17.62-17.86 -> 13.44-13.68 (prime 140 -> 180, hash 116 -> 155, math 106 -> 134 tok/s).
 
@@ -218,6 +225,19 @@ Per step (prime, greedy, CUPTI with runtime API and memcpy records, `~/work/arch
 | router of the 4-token verify through the vector GEMV | +2.6 us per pass | the vector kernel is slower at 4 columns. Patch: `~/work/arch/router_mmvf_slower.diff` |
 | draft n_max 2..6 on 3129bf1f2 (server, 320 tokens, greedy; prime / hash / math) | 2: 167.0 / 134.1 / 131.2; 3: 181.2 / 130.1 / 134.8; 4: 175.9 / 117.1 / 120.7; 5: 163.8 / 114.2 / 110.3; 6: 165.6 / 115.5 / 108.1 | n_max 3 stays |
 | `--spec-draft-p-min` > 0 with the production DSpark draft | ~121 tok/s on every prompt (n_max 3, p_min 0: 151 mean) | the draft GGUF has no confidence head: the server logs `DSpark draft has no confidence head` and runs without speculation |
+
+### 2026-12-02 (verify kernels and the step, after the VRAM round)
+
+4-token graph at depth 1024 (CUPTI, `~/work/arch/graphfam.py`): 10.5 ms, MoE 4.0 ms (above the DRAM rate: the four tokens share experts through L2), dense GEMVs 1.6 ms at about the DRAM rate (ncu bytes; earlier estimates in this log were half the real bytes), q8_0 MoE layers 0.57 ms, controls 0.78 ms, flash attention 0.83 ms, ~20 families of small kernels 1.8 ms, gaps 0.4 ms. ncu restarted WSL; in-graph traces only.
+
+| what | measured | why dropped |
+|---|---|---|
+| first CUDA graph chunk of 128 nodes (the device starts while the rest is launched) | pp4 and tg128 lower at every size tried | the device already starts while a launch is in progress |
+| control mix with the forget/gain rows read once for all tokens (8 lanes per channel) | 11.1 -> 12.9 us per call | the last block normalizes the rows one after another; weight reads were not the limit. Diff: `~/work/arch/control_mix_mt2_slower.diff` |
+| MoE expert weights loaded evict-first in L2 | MoE 45.6 -> 60.5 us per call, dense GEMVs unchanged | the tokens of a verify share experts through L2; eviction was not what limits the GEMVs |
+| 4 or 8 rows per block in the 2..4-column MMVQ | 9.3 -> 9.6 / 10.0 us | slower |
+| the L2 prefetch forked after the output projection instead of at the attention | ms per step -0.05 / -0.01 / +0.04 | no gain. Diff: `~/work/arch/prefetch_after_wo_nogain.diff` |
+| graph chunks of 4096 / 8192 nodes with the shared stream | ms per step +0.13 / -0.09 / +0.13 (8192); tg128 within noise | 2048 stays |
 
 ### 2026-12-02 (VRAM)
 
