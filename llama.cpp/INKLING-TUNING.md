@@ -56,17 +56,16 @@ threads-batch = 1
 jinja = true
 backend-sampling = true
 spec-type = draft-dspark
-model-draft = /home/shoji_noguchi/models/inkling-2-mini/dspark-Inkling-2-Mini-Q8_0.gguf
+model-draft = /home/shoji_noguchi/models/inkling-2-mini/dspark-sub40k.gguf
 gpu-layers-draft = 999
 spec-draft-n-max = 3
 spec-draft-n-ubatch = 2048
 load-mode = none
-arch-option = inkling2.moe_sum_any_order=1
 checkpoint-min-pos = 512
 checkpoint-end-gap = 1024
 ```
 
-The last three need a build of `arch/inkling2` from 4daa09cf8 on (older builds do not know them). `inkling2.moe_sum_any_order=1` trades bitwise-reproducible prefill for ~5% speed; leave it out for reproducible output.
+The last two need a build of `arch/inkling2` from 4daa09cf8 on (older builds do not know them). `dspark-sub40k.gguf` is the reduced-vocabulary draft (`dspark-vocab/`). Production no longer sets `--arch-option inkling2.moe_sum_any_order=1` (2026-12-03): the atomic MoE sum is ~5% faster prefill, but greedy output then varies from request to request, even within one process and without a draft; with the fixed-order sum it is identical every run.
 
 `load-mode = none` (from 7995b0f2d on; router check on the fork build: VRAM 23896 -> 24054 MiB after 120k as before, pp 120k 8243, 2k 8154, generation 163-169, no CUDA errors) keeps the token embeddings in pinned host memory, where the GPU gathers them (c0db1c5a7); without it the verify cannot read the draft tokens on the device and falls back to the host path.
 
