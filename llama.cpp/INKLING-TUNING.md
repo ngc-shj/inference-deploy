@@ -142,6 +142,10 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | cf0a51220 | the attention gate is read as a view of the stacked q/rel/gate product (a CONT per pass) | 4-token graph 1522 -> 1475 kernels, ~60 us less per verify |
 | 8d629fc70 | one main CUDA stream per device for all backend contexts: a kernel queued behind an event of another stream starts ~200-230 us late under WSL (11 us in order, `~/work/arch/mb/xs.cu`), and the injection and draft waited on the verify that way; each context synchronizes on a done event recorded where another context starts queueing | GPU idle per step 1.10 -> 0.91 ms; ms per step 12.76 -> 12.67, 12.81 -> 12.73, 12.93 -> 12.80; temperature 0.8 and prefill 8k/30k unchanged |
 | a93f0b228 | a few-token tiled MoE keeps its src1, ids and scale allocated until the fused scale MUL (the output was placed over the dead src1, so the kernel copied it first) | 4-token graph 1475 -> 1439 kernels; ub 2048 compute buffer unchanged |
+| 73c515938 (was a479fa586, 45815cbab) | the attention gate sigmoid(g)*x and its q8_1 copy for the output projection in one arch kernel, put into the GEMV activation cache | 4-token graph 10442 -> 10386 us (fires 43 times); KLD and greedy tokens identical |
+| draft `dspark-sub40k.gguf` (no code change, `dspark-vocab/`) | the DSpark draft drafts from 40960 rows: its lm head and Markov projection are those rows of the target lm head and of `markov_w2`, with `d2t` (the draft lm head read drops from 492 MB to 100 MB, the Markov projection from 3 x 102 to 3 x 21 MB) | server A/B 6 rounds, median tok/s: hash 152.2 -> 158.0, lmx 233.1 -> 237.0, math 152.3 -> 168.9, prime 209.8 -> 212.6 (mean +3.9%); greedy tokens of three prompts x 512 identical to the full draft. A 16k vocabulary lost on prime (acceptance), 27k gave +1.6% |
+
+The layers were sorted out on 2026-12-03: the 17 generic changes made on arch/inkling2 since its base went to common (e799168a7; commits that touched both layers split), arch/inkling2 rebased on it with the same tree (73c515938). common against upstream 36d818e16: KLD 0 at ub 512 and ub 1 and greedy tokens identical on LFM2-1.2B, Llama-3.2-1B, Qwen3-1.7B Q8_0 and Qwen3-0.6B BF16, a speculative pair on one GPU identical, tasks arriving during a server yield answered with identical outputs, ARGMAX tests 11/11.
 
 Production cf0a51220 (lmx, 8 runs each): ms per verify step 13.41 -> 13.18 against bbcb9db86; tok/s 246-255 on the last four (acceptance 73-80%).
 
@@ -238,6 +242,20 @@ Per step (prime, greedy, CUPTI with runtime API and memcpy records, `~/work/arch
 | 4 or 8 rows per block in the 2..4-column MMVQ | 9.3 -> 9.6 / 10.0 us | slower |
 | the L2 prefetch forked after the output projection instead of at the attention | ms per step -0.05 / -0.01 / +0.04 | no gain. Diff: `~/work/arch/prefetch_after_wo_nogain.diff` |
 | graph chunks of 4096 / 8192 nodes with the shared stream | ms per step +0.13 / -0.09 / +0.13 (8192); tg128 within noise | 2048 stays |
+
+### 2026-12-03 (the pass chains and the draft)
+
+| what | measured | why dropped |
+|---|---|---|
+| expert prefetch into L2 for the next pass: router of the next pass on this pass's router input (79% of the 4-token union by raw top-8; not the routing with bias), experts of the previous step, at the attention or after the MoE | MoE 45.7 -> 38-41 us per call, the 4-token graph 10.44 -> 10.5-11.9 ms in every variant | the local gain is taken back by cache capacity, DRAM queue and SM contention with the dense prefetch (not settled which). The first variant also turned the dense prefetch off (its own loss, 0.80 ms ABBA). Diff: `~/work/arch/expert_prefetch_nogain.diff` |
+| control down + mix + norm as one kernel with grid barriers | 35 us against 16.3 us for the two kernels | a barrier costs 2-5 us, a phase is latency-bound. Diff: `~/work/arch/control_fused_barrier_slower.diff` |
+| conv + depth mix per token in one kernel (no crossing of the MoE -> conv boundary) | 4.8 us against 5.7, the graph 10441 -> 10488 us; PPL ub 2048 changed | a token per block leaves the conv on 4 SMs. Diff: `~/work/arch/conv_depth_mix_fused_slower.diff` |
+| flash attention bias by position from 2 tokens (now > 16) | graph 11227 -> 11497 us | an extra kernel and a slower FA |
+| prompt-lookup extension of the drafts (replay of 168 steps of the LMX prompt) | +1.8% at best, +2.2% only when the lookup agrees with the three drafted tokens | an extra row costs ~1.25 ms (MoE union); kept for later |
+| spin-waiting host sync (cudaDeviceScheduleSpin) | idle per step 0.91 / 0.94 / 1.63 ms for auto / spin / block | auto already spins |
+
+Small kernel fusions on the pass chain stop here: the chains that hold a row reduction need either one block per token
+(too few SMs at 4 tokens) or grid-wide barriers (2-5 us each), and a kernel boundary costs ~1 us.
 
 ### 2026-12-02 (VRAM)
 
