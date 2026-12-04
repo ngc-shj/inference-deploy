@@ -155,6 +155,10 @@ Prefill numbers are ABBA medians (DSpark, ub 2048, 131072 context); the router-m
 | 8d629fc70 | one main CUDA stream per device for all backend contexts: a kernel queued behind an event of another stream starts ~200-230 us late under WSL (11 us in order, `~/work/arch/mb/xs.cu`), and the injection and draft waited on the verify that way; each context synchronizes on a done event recorded where another context starts queueing | GPU idle per step 1.10 -> 0.91 ms; ms per step 12.76 -> 12.67, 12.81 -> 12.73, 12.93 -> 12.80; temperature 0.8 and prefill 8k/30k unchanged |
 | a93f0b228 | a few-token tiled MoE keeps its src1, ids and scale allocated until the fused scale MUL (the output was placed over the dead src1, so the kernel copied it first) | 4-token graph 1475 -> 1439 kernels; ub 2048 compute buffer unchanged |
 | 73c515938 (was a479fa586, 45815cbab) | the attention gate sigmoid(g)*x and its q8_1 copy for the output projection in one arch kernel, put into the GEMV activation cache | 4-token graph 10442 -> 10386 us (fires 43 times); KLD and greedy tokens identical |
+| 17033d039 (production 14faba722) | gated control mix: a warp takes a channel for up to 4 tokens with every load issued before the first FMA; the block that is last for several rows reduces their partials side by side (each in the order of a 256-thread block reducing it alone) and writes them with float4 | bit-identical (memcmp in `~/work/gapbench/gcbench.cu` for 1/3/4/7 tokens, greedy and 105k golden); 3 controls + norm 14.8 -> 10.0 us, 1 control + norm 7.4 -> 6.8 us; untraced step 12.58 -> 12.45 ms |
+| f9c877428 (cd01161dd) | ssm conv update for <= 4 tokens: the window, residuals and taps of all tokens loaded first, the head norms of the tokens reduced side by side behind one barrier | bit-identical; 2.22 -> 1.62 us (no norm), 2.5-2.6 -> 1.75 us (norm, k/v pair); step 12.49 -> 12.34 ms |
+| 81c990dc2 (c895b874b) | depth mix (one block per token) with the row of each thread in registers (n <= 3072, <= 6 columns): one round of loads instead of one per pass | bit-identical; 3.2-4.2 -> 2.3-3.05 us; step 12.38 -> 12.22 ms |
+| 6abae800b (15f931f4e) | rel bias table: the bin's 16 weights read as float4 before the barrier that stages r and the sinks | bit-identical; verify 2.63 -> 2.12 us (48 per step), prefill 22.2 -> 20.0 us; GPU busy -31 us per step, the step itself inside its noise (12.25 -> 12.21 ms) |
 | draft `dspark-sub40k.gguf` (no code change, `dspark-vocab/`) | the DSpark draft drafts from 40960 rows: its lm head and Markov projection are those rows of the target lm head and of `markov_w2`, with `d2t` (the draft lm head read drops from 492 MB to 100 MB, the Markov projection from 3 x 102 to 3 x 21 MB) | server A/B 6 rounds, median tok/s: hash 152.2 -> 158.0, lmx 233.1 -> 237.0, math 152.3 -> 168.9, prime 209.8 -> 212.6 (mean +3.9%); greedy tokens of three prompts x 512 identical to the full draft. A 16k vocabulary lost on prime (acceptance), 27k gave +1.6% |
 
 The layers were sorted out on 2026-12-03: the 17 generic changes made on arch/inkling2 since its base went to common (e799168a7; commits that touched both layers split), arch/inkling2 rebased on it with the same tree (73c515938). common against upstream 36d818e16: KLD 0 at ub 512 and ub 1 and greedy tokens identical on LFM2-1.2B, Llama-3.2-1B, Qwen3-1.7B Q8_0 and Qwen3-0.6B BF16, a speculative pair on one GPU identical, tasks arriving during a server yield answered with identical outputs, ARGMAX tests 11/11.
@@ -293,6 +297,28 @@ The weight-streaming kernels run at 82-100% of the achievable bandwidth; all of 
 | CUDA graph chunk 1536 / 3072 / 4096 nodes | step period within +-60 us of 2048 | noise |
 
 The short-context verify FA call is ~13 us (5-8 us for the draft's, without a bias); a standalone call with warm caches is 6.6 us with the bias and 5.1 without (`test-backend-ops perf`, Inkling-shaped cases). The dense L2 prefetch forks at the attention and slows it by ~1 us/call, but without it a step is ~0.9 ms longer. GPU busy time is not the metric for anything that touches a side stream: judge it by the step period.
+
+### 2026-12-05 (the small kernels: upper bound, then rewrites)
+
+Upper bound first, without a tracer (llama-bench pp4 at depth 1024, median of 60, GGML_ABL_FIXIDS: the experts fixed to 20 distinct ones so every arm does the same MoE work): the captured CUDA graphs edited after capture, every kernel of a category either swapped for an empty kernel (dependencies kept: the body's cost) or removed with its edges bridged (the body and its dispatch boundary). FA, MoE, the large GEMVs, top-k, the tile lists and the uploads stay real. Diff: `~/work/lmxcap/group_ablation_diag.diff`, runs `gablrun.sh`. Skipping ggml nodes before the fusion pass instead broke the fusions around them, so the rest ran unfused and "less work" came out 2.6 ms slower.
+
+| category (of 12.49 ms per pp4) | body free | node gone | of which dispatch |
+|---|---|---|---|
+| norm / reduction | 0.12 | 0.19 | 0.07 |
+| quantize / copy | 0.17 | 0.38 | 0.20 |
+| elementwise / control | 1.46 | 1.73 | 0.28 |
+| small GEMVs (router, bf16, Q8_0 <= 1024 rows) | 0.61 | 0.73 | 0.12 |
+| norm + copy + elementwise | 1.86 | 2.37 | 0.51 |
+| all of them | 2.56 | 3.18 | 0.63 |
+
+Per committed token (2.50 tokens per step measured on the short prompts, not the 3.1 assumed before) no category reaches 1 ms; boundaries between small kernels, the most a persistent kernel could remove, are ~0.5-0.6 ms per step. The elementwise / control body (1.46 ms) is mostly four kernel families, rewritten above (Adopted, 17033d039 .. 6abae800b) with their arithmetic unchanged: together the untraced server step 12.58 -> 12.21 ms, 5.08 -> 4.86 ms per committed token, GPU busy at 105k 17.1 -> 16.3 ms per step. What did not pay on the way:
+
+| what | measured | why dropped |
+|---|---|---|
+| gated control down projection with the 4 tokens of a block sharing the weight row | 3 controls 7.4 -> 9.0 us, 1 control 3.6 -> 3.65 | 192 blocks instead of 768: less latency hidden than L2 traffic saved |
+| gated control mix over token groups with the norm rows finished one after another by the last block | 1 control + norm 7.3 -> 11.6 us | one block wrote the 4 rows serially; the side-by-side reduction and float4 writes fixed it |
+
+A WSL hang during this round (the production link at 01:30, then a test server holding 23 GB with the VM idle) needed an OS restart and left a 0-byte `llama-server` and unsynced objects in `build-install`: after any hang delete what the build wrote around it and relink before testing.
 
 ### 2026-12-03 (the pass chains and the draft)
 
