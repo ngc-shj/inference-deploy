@@ -322,6 +322,17 @@ Per committed token (2.50 tokens per step measured on the short prompts, not the
 
 Long context, same round. At 105k a verify step is ~5.5 ms longer than at 1k: the 9 full-attention calls read 431 MB of F16 K/V each at ~94% of the streaming rate (491 us against a 459 us floor; occupancy 1/3/4 instead of 2: within 4 us standalone, and the stream-k grid follows the occupancy, so not exact), the rest was host time filling the 105k-column inputs (fixed in 59af2b3b9) and graph rebuilds (032ef942f). A rebuild of the 10.4k-node verify graph costs ~9 ms of host time: build 1.1, scheduler split passes 0.6, CUDA graph_optimize 1.1, buffer allocation 1.6, the CUDA property check 0.9, capture 2.3, update and launch 0.8; a request pays it on its first decode step (~20 ms with the draft's graphs) and at every new n_kv. Diagnostic timers: `~/work/lmxcap/host_timing_diag.diff`, `rebuild_timing_diag.diff`. Measured, not built: k and v GEMVs of a loop layer as one launch (~22 pairs, ~70 us per step) and the DSpark Markov step fused (~30 us per step; the rest of it is reading w1/w2).
 
+032ef942f was reverted (arch 5b95d3abe, production 4c66245ae): a re-sent 105k prompt with a partly reused cache gave a different greedy output, which fails the exact rule whatever the KLD. Production stays at 59af2b3b9's tree (49b730388), checked identical to 15f931f4e on the goldens, 105k cold and four re-sends.
+
+Then, judged only by identical outputs (goldens, 105k cold, re-sends with a partly reused cache) and the untraced server (short: 3 alternating pairs, 9 prompts each; 105k: the same prompt re-sent 5 times), each on its own branch:
+
+| what | outputs | measured | result |
+|---|---|---|---|
+| coarse n_kv padding with the FA split by the unpadded length: a verify of <= 16 tokens pads the full-attention n_kv to 2048, the stream-k length comes from the end of the last visible block (op param 7) (branch exp/kvpad-logical, 27a36e09e) | identical, 105k and 71k, cold and re-sent | 105k 17.71 -> 17.79 ms | not adopted: the n_kv rebuild (one per 256 tokens) goes, but each request still builds its 4-token graph twice (10386 and 10387 nodes) and a 2-token one |
+| router GEMV and stream-k fixup with their loads issued up front (exp/small-kernels, 358882554) | identical, launch counts unchanged | per launch 3.78 -> 3.21 / 1.97 -> 1.79 us; server short 11.984 -> 11.976 ms, 105k 17.76 -> 17.81 | not adopted: below the spread (~0.05 ms) |
+| the control down projection with the same treatment | identical | 5.76 -> 6.45 us per launch | slower |
+| NVFP4 MoE GEMV for <= 16 tokens: 32 rows per block, unroll 8, unroll 2 (arithmetic unchanged; 128 rows per block coincided with a WSL restart and was dropped) | identical | short ms/step, 3 rounds, baseline 12.023 (11.979-12.082 over 9 runs): 32 rows 12.105, unroll 8 12.000 (ms/token 4.834 vs 4.823), unroll 2 12.078 | not adopted: unroll 8 is within the spread, the others slower |
+
 A WSL hang during this round (the production link at 01:30, then a test server holding 23 GB with the VM idle) needed an OS restart and left a 0-byte `llama-server` and unsynced objects in `build-install`: after any hang delete what the build wrote around it and relink before testing.
 
 ### 2026-12-03 (the pass chains and the draft)
