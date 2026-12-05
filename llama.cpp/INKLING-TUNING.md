@@ -333,6 +333,10 @@ Then, judged only by identical outputs (goldens, 105k cold, re-sends with a part
 | the control down projection with the same treatment | identical | 5.76 -> 6.45 us per launch | slower |
 | NVFP4 MoE GEMV for <= 16 tokens: 32 rows per block, unroll 8, unroll 2 (arithmetic unchanged; 128 rows per block coincided with a WSL restart and was dropped) | identical | short ms/step, 3 rounds, baseline 12.023 (11.979-12.082 over 9 runs): 32 rows 12.105, unroll 8 12.000 (ms/token 4.834 vs 4.823), unroll 2 12.078 | not adopted: unroll 8 is within the spread, the others slower |
 
+Layers sorted again (2026-12-05, common c20a190b3, arch/inkling2 25ea3ae3f, forced; production fad9d2916, same tree as arch): the decode mask fill (59af2b3b9) is generic code and moved to common (4f29fe466), checked against upstream on LFM2-1.2B, Llama-3.2-1B, Qwen3-1.7B Q8_0 and Qwen3-0.6B BF16 (KLD 0 at ub 512 and 1, greedy bytes identical with and without backend sampling, a speculative pair identical); the DSpark markov_w1 placement (a model-specific line of src/llama-arch.cpp that common carried since 6ef7fe892) moved to arch, next to the mask_embd one; two DSpark switches in the upstream DSpark decoder got `layer-check: allow`, and `scripts/check-common-layer.sh` passes on common again.
+
+Not adopted: no scheduler reserve when a slot gets back a sampler of the same chain. The server removes the backend sampler after each request and sets an equal one for the next, and both reserve: every request rebuilt the scheduler and reserved three graphs before its prompt (prompt time 59-67 -> 43-45 ms without it). But with it the first 105k request of a server gave a different greedy output twice in ~10 runs (e24ca80d, 70ba4c54 against c0dab22c / 0800141e); something the reserve reset is reused. Branch exp/request-start, 709d8ac9c.
+
 A WSL hang during this round (the production link at 01:30, then a test server holding 23 GB with the VM idle) needed an OS restart and left a 0-byte `llama-server` and unsynced objects in `build-install`: after any hang delete what the build wrote around it and relink before testing.
 
 ### 2026-12-03 (the pass chains and the draft)
