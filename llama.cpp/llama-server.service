@@ -31,7 +31,11 @@ EnvironmentFile=-/etc/llama/llama-server.env
 ExecStart=/usr/bin/stdbuf -oL -eL /opt/llama/bin/llama-server $LLAMA_SERVER_ARGS
 
 Restart=on-failure
-RestartSec=5
+# Give the driver time to hand the VRAM back after a crash: on WSL2 a server
+# started into a card still holding the old allocations can give different
+# output or hang the VM. The default start limit (5 starts in 10 s) is never
+# reached at this interval, so a failing server is retried every minute.
+RestartSec=60
 
 # Model load is slow; allow a generous graceful-shutdown window.
 TimeoutStopSec=120
