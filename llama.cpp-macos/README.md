@@ -1,7 +1,7 @@
 # llama.cpp on macOS (LaunchAgent)
 
 Resident `llama-server` from Homebrew, run as a per-user LaunchAgent on an
-Apple Silicon Mac and published to the tailnet with `tailscale serve`. The
+Apple Silicon Mac, listening on all interfaces behind an API key. The
 Linux/systemd router deployment for GB10 is in [`../llama.cpp/`](../llama.cpp/).
 
 The default config targets **mrx33** (M3 Pro, 18 GB) serving
@@ -26,18 +26,18 @@ shasum -a 256 Qwen4-35B-A3B-Uncensored-AD-IQ2_XXS.gguf
 `~/.config/llama/llama-server.env` from
 [`llama-server.env.example`](llama-server.env.example), generates an API key in
 `~/.config/llama/api-keys` (0600), renders and loads the agent, waits for the
-server's ready line, and runs `tailscale serve --bg --https=8443` in front of
-`127.0.0.1:8080`.
+server's ready line. With `TAILSCALE_SERVE_PORT` set it also runs
+`tailscale serve --bg --https=$TAILSCALE_SERVE_PORT` in front of `127.0.0.1:8080`.
 
 | Variable | Default | |
 | --- | --- | --- |
 | `MODELDIR` | `~/models/qwen4-35b-a3b-uncensored` | substituted into a newly seeded env file |
-| `TAILSCALE_SERVE_PORT` | `8443` | empty = local-only, no tailnet publish |
+| `TAILSCALE_SERVE_PORT` | empty | empty = local-only; a port (e.g. `8443`) publishes to the tailnet |
 
 ## Use
 
 ```bash
-curl https://<host>.<tailnet>.ts.net:8443/v1/chat/completions \
+curl http://<mac-ip>:8080/v1/chat/completions \
   -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"hello"}]}'
 ```
@@ -47,8 +47,10 @@ turn it off per request with `"chat_template_kwargs": {"enable_thinking": false}
 
 ## Exposure
 
-The server binds `127.0.0.1` only and requires the API key. `tailscale serve`
-makes it reachable from tailnet devices, not from the LAN or the internet.
+The server binds `0.0.0.0:8080` like the other boxes, so the home LAN and the
+tailnet (via the Tailscale interface) reach it; every request except
+`/health` needs the API key. Set `--host 127.0.0.1` in the env file for a
+Mac-only API, optionally fronted by `TAILSCALE_SERVE_PORT` (`tailscale serve`).
 **Do not use `tailscale funnel`** for this: Funnel publishes to the public
 internet, and the installer warns if it finds Funnel on.
 
