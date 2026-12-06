@@ -18,20 +18,21 @@ files). Each subdirectory has its own README with full install/upgrade steps.
 
 ### macOS / Apple Silicon (Metal)
 
-Two engines are also packaged as per-user **LaunchAgents** for Apple Silicon
+Three engines are also packaged as per-user **LaunchAgents** for Apple Silicon
 Macs — the Metal counterparts of the GB10 units. launchd has no `Conflicts=`, so
-this Mac is expected to run one engine at a time (the installers warn, they do
+each Mac is expected to run one engine at a time (the installers warn, they do
 not auto-evict).
 
 | Dir | Engine | Build |
 | --- | --- | --- |
 | [`ds4-macos/`](ds4-macos/) | DwarfStar `ds4-server` (`--metal`) | from source (`make`) |
 | [`vllm-mlx/`](vllm-mlx/) | vllm-mlx `serve` (OpenAI API, MLX backend) | pip (dedicated venv) |
+| [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro, tailnet-only | Homebrew |
 
-**The resident engine on that Mac is a third one, `mlx-serve`, which is not
+**The resident engine on the 128 GB Mac is `mlx-serve`, which is not
 packaged here** — installed from Homebrew and driven by a hand-written
 `com.mlx-serve.flashnext` agent. It holds Qwen3.8-Flash-Next (~70 GB) at
-101–104 tok/s with vision, which is why both packaged agents are `RunAtLoad=false`
+101–104 tok/s with vision, which is why the ds4 and vllm-mlx agents are `RunAtLoad=false`
 and started on demand. Its thinking control also differs from everything else in
 this repo: `chat_template_kwargs={"enable_thinking": …}` is ignored and a
 top-level `reasoning_effort` (`low`/`medium`/`xhigh`) is the only switch, with

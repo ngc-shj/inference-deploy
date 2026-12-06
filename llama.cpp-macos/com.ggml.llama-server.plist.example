@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent for llama.cpp llama-server (Homebrew build, Metal) on macOS.
+
+  install.sh substitutes the __UPPERCASE__ tokens (__PREFIX__, __WORKDIR__,
+  __LOGDIR__, and the __LLAMA_SERVER_ARGS__ line) and writes the result to
+  ~/Library/LaunchAgents/com.ggml.llama-server.plist. LLAMA_SERVER_ARGS from
+  llama-server.env is expanded into the ProgramArguments array below, because
+  launchd does NOT word-split env vars the way systemd's ExecStart does.
+
+  This is a LaunchAgent (per-user, login session), not a LaunchDaemon: Metal
+  requires a logged-in GUI session. A boot-time daemon cannot reach the GPU.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ggml.llama-server</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PREFIX__/llama-server</string>
+__LLAMA_SERVER_ARGS__
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__WORKDIR__</string>
+
+    <!-- Resident: this is the only engine on its Mac, so it starts at login
+         and is restarted if it crashes. A clean exit (bootout, SIGTERM) is
+         left alone. KeepAlive implies RunAtLoad anyway; it is set explicitly
+         so the intent reads from the file. -->
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <!-- Pace crash-loop relaunches; each one re-maps a ~20 GB model. -->
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+
+    <key>ExitTimeOut</key>
+    <integer>60</integer>
+
+    <key>StandardOutPath</key>
+    <string>__LOGDIR__/llama-server.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>__LOGDIR__/llama-server.err.log</string>
+
+    <!-- Keep the GPU duty cycle at foreground priority. -->
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
