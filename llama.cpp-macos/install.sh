@@ -90,7 +90,8 @@ while [[ $# -gt 0 ]]; do
             [[ -n "${2:-}" ]] || die "$1 has no value in $ENVFILE"
             port="$2"; shift 2 ;;
         --host)
-            [[ "${2:-}" == 127.0.0.1 ]] || warn "--host ${2:-} exposes the API beyond this Mac; tailscale serve needs only 127.0.0.1"
+            [[ -n "$TAILSCALE_SERVE_PORT" && "${2:-}" != 127.0.0.1 ]] \
+                && warn "--host ${2:-} already reaches the tailnet directly; tailscale serve is redundant"
             shift 2 ;;
         *) shift ;;
     esac

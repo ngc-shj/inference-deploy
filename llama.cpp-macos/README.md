@@ -1,8 +1,7 @@
 # llama.cpp on macOS (LaunchAgent)
 
 Resident `llama-server` from Homebrew, run as a per-user LaunchAgent on an
-Apple Silicon Mac, local-only by default (optionally published to the tailnet
-with `tailscale serve`). The
+Apple Silicon Mac, listening on all interfaces behind an API key. The
 Linux/systemd router deployment for GB10 is in [`../llama.cpp/`](../llama.cpp/).
 
 The default config targets **mrx33** (M3 Pro, 18 GB) serving
@@ -38,7 +37,7 @@ server's ready line. With `TAILSCALE_SERVE_PORT` set it also runs
 ## Use
 
 ```bash
-curl http://127.0.0.1:8080/v1/chat/completions \
+curl http://<mac-ip>:8080/v1/chat/completions \
   -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"hello"}]}'
 ```
@@ -48,9 +47,10 @@ turn it off per request with `"chat_template_kwargs": {"enable_thinking": false}
 
 ## Exposure
 
-The server binds `127.0.0.1` only and requires the API key; by default nothing
-off the Mac can reach it. `TAILSCALE_SERVE_PORT` makes it reachable from
-tailnet devices, still not from the LAN or the internet.
+The server binds `0.0.0.0:8080` like the other boxes, so the home LAN and the
+tailnet (via the Tailscale interface) reach it; every request except
+`/health` needs the API key. Set `--host 127.0.0.1` in the env file for a
+Mac-only API, optionally fronted by `TAILSCALE_SERVE_PORT` (`tailscale serve`).
 **Do not use `tailscale funnel`** for this: Funnel publishes to the public
 internet, and the installer warns if it finds Funnel on.
 
