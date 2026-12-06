@@ -345,6 +345,22 @@ TTFT of that prompt (production before this change, median): client 102 ms = ser
 
 A WSL hang during this round (the production link at 01:30, then a test server holding 23 GB with the VM idle) needed an OS restart and left a 0-byte `llama-server` and unsynced objects in `build-install`: after any hang delete what the build wrote around it and relink before testing.
 
+### 2026-12-06..07 (write-up v2: re-measured, and two faults of common)
+
+One session, default clocks, every server started with ~22.9 GB free (`~/work/v2/`). llama-bench pp2048 at the best fitting ubatch / pp4 at depth 1024 / section-9 generation (one coding prompt, 200 tokens, full DSpark draft, 32k context, acceptance 120 of ~236 everywhere):
+
+| build | ub | pp2048 | pp4 | generation |
+|---|---|---|---|---|
+| upstream 36d818e16 | 512 | 1964-2106 | 151-154 | 65-78 |
+| upstream 2ed8d0971 (2026-12-06) | 2048 | 4002-4603 (ub 512: 3100-3426) | 247-249 | 113-121 |
+| common 4599b8442 | 512 | 2624-2631 | 170-171 | 81-96 |
+| v1 arch 4daa09cf8 | 2048 | 11781-11826 | 291-292 | 140-144 |
+| v2 arch (production tree) | 2048 | 11759-11798 | 346-347 | 168-173 |
+
+Production configurations, ABBA (v1 with its own options: atomic MoE sum, full-vocabulary draft): ms per verify step 16.1-16.9 vs 11.8-12.2; generation lmx 164-185 vs 223-243, hash 129-133 vs 172-174, prime 164-176 vs 223-225 (v1's acceptance varies between runs of the same request, v2's does not); prefill 2k/8k/45k/120k 8.5k/10.0k/10.0k/8.3k vs 8.5-8.7k/9.2-9.9k/9.5k/8.0k; VRAM 24072 vs 23364 MiB. CUPTI, 4-token graph at depth 1024: 12.89 -> 9.58 ms wall, kernels 11.42 -> 9.36 ms, gaps 1.48 -> 0.23 ms, main-stream kernels 1746 -> 1389.
+
+On common alone the DSpark draft accepted 87/335 against upstream's 120/237: the device context-state rows (baa3be0ac) were turned on by common's speculative code, but read only by the arch DSpark graph, so the draft ran on a zero state. common e53053d65 moves the read into common's dspark.cpp: 119/240, same as `LLAMA_DSPARK_HOST_STATE`. The remaining gap was the greedy text itself (common 908702ae, upstream 6ccab4a3, no draft): bisected to the kernel commit 535fa306d; graph, tensor offsets and fusion decisions identical to upstream (diagnostic logs); switching candidates off found the short-K F32 product (`mul_mat_f32_short_k` instead of cuBLAS) and the biased-sum normalization of the top-k MoE fusion. common 4599b8442: these and the skinny product run only on nodes with `GGML_TENSOR_FLAG_ANY_ORDER`, set on a whole graph by `llama_model::graph_any_order()`; common now gives 6ccab4a3 and, with the draft, 491dfd14 at 120/237, with and without `-lm none`. arch fe51756ff opts Inkling 2 and its DSpark draft in: goldens and the 105k test (cold and three re-sends, 0800141e) unchanged. The four check models are dense and never reached these kernels; Inkling's upstream graph is a check model from now on.
+
 ### 2026-12-03 (the pass chains and the draft)
 
 | what | measured | why dropped |
