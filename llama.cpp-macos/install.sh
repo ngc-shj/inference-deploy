@@ -66,15 +66,16 @@ if [[ ! -f "$ENVFILE" ]]; then
 else
     say "$ENVFILE already exists; leaving it untouched"
 fi
-if [[ ! -s "$KEYFILE" ]]; then
-    (umask 077; openssl rand -hex 32 > "$KEYFILE")
-    say "Generated API key in $KEYFILE"
-fi
-chmod 600 "$KEYFILE"
 
 # shellcheck disable=SC1090
 source "$ENVFILE"
 [[ -n "${LLAMA_SERVER_ARGS:-}" ]] || die "LLAMA_SERVER_ARGS is empty in $ENVFILE"
+
+# The API key is opt-in: generate the file only when the env file asks for it.
+if [[ " $LLAMA_SERVER_ARGS " == *" --api-key-file $KEYFILE "* && ! -s "$KEYFILE" ]]; then
+    (umask 077; openssl rand -hex 32 > "$KEYFILE")
+    say "Generated API key in $KEYFILE"
+fi
 
 # Validate paths and pick out the port before rendering, so a wrong model path
 # fails here rather than in a crash loop after install.sh reports success.
@@ -183,7 +184,6 @@ cat <<EOF
 $(say "Done — llama-server is listening.")
 Binary : $PREFIX/llama-server
 Config : $ENVFILE
-API key: $KEYFILE   (send as: Authorization: Bearer \$(cat $KEYFILE))
 Logs   : $LOGDIR
 Agent  : $PLIST  (label $LABEL)
 URL    : $url/v1
