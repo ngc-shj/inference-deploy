@@ -27,7 +27,7 @@ not auto-evict).
 | --- | --- | --- |
 | [`ds4-macos/`](ds4-macos/) | DwarfStar `ds4-server` (`--metal`) | from source (`make`) |
 | [`vllm-mlx/`](vllm-mlx/) | vllm-mlx `serve` (OpenAI API, MLX backend) | pip (dedicated venv) |
-| [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro, tailnet-only | Homebrew |
+| [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro, local-only | Homebrew |
 
 **The resident engine on the 128 GB Mac is `mlx-serve`, which is not
 packaged here** — installed from Homebrew and driven by a hand-written

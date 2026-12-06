@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Install llama.cpp llama-server (Homebrew, Metal) as a resident macOS
-# LaunchAgent, optionally published to the tailnet with `tailscale serve`.
+# LaunchAgent. The API is local-only unless TAILSCALE_SERVE_PORT is set, which
+# publishes it to the tailnet with `tailscale serve`.
 #
 # This is the macOS counterpart of ../llama.cpp/install.sh (Linux/systemd).
 # Differences that follow from launchd + Metal:
@@ -12,13 +13,12 @@
 #     the plist's ProgramArguments at install time instead of at launch.
 #
 # Override any setting via environment, e.g.
-#   MODELDIR=/Volumes/models TAILSCALE_SERVE_PORT= ./install.sh
-# TAILSCALE_SERVE_PORT empty skips the tailnet publish (local-only API).
+#   MODELDIR=/Volumes/models TAILSCALE_SERVE_PORT=8443 ./install.sh
 set -euo pipefail
 
 # --- configuration ------------------------------------------------------------
 MODELDIR="${MODELDIR:-$HOME/models/qwen4-35b-a3b-uncensored}"
-TAILSCALE_SERVE_PORT="${TAILSCALE_SERVE_PORT-8443}"
+TAILSCALE_SERVE_PORT="${TAILSCALE_SERVE_PORT:-}"   # empty = local-only
 
 # XDG Base Directory layout, split by file kind (each dir overridable via env):
 #   config -> llama-server.env, api-keys
@@ -169,7 +169,7 @@ done
 url="http://127.0.0.1:$port"
 if [[ -n "$TAILSCALE_SERVE_PORT" ]]; then
     ts="$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)"
-    [[ -x "$ts" ]] || die "tailscale CLI not found; install Tailscale or set TAILSCALE_SERVE_PORT="
+    [[ -x "$ts" ]] || die "tailscale CLI not found; install Tailscale or unset TAILSCALE_SERVE_PORT"
     say "Publishing $url to the tailnet on HTTPS port $TAILSCALE_SERVE_PORT"
     "$ts" serve --bg --https="$TAILSCALE_SERVE_PORT" "$url" >/dev/null
     "$ts" funnel status 2>/dev/null | grep -qi 'funnel on' \
