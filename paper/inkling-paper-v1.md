@@ -50,7 +50,7 @@ A change was kept only if an in-session comparison showed a gain, or a memory sa
 
 Server prefill rose 19-88% across prompt lengths over 2026-11-29 and 2026-11-30, on top of earlier kernel work that had already lifted it well above upstream speed. llama-bench pp2048 went from 2,227 tok/s for upstream at its best ubatch (512; 1,966 at 2048) to 13,095 tok/s on the production tree (12,609-13,282 over the ABBA runs; this tree summed the MoE slots in atomic order, see section 8).
 
-Server prefill rose at every prompt length, most at 2k (tok/s, DSpark draft, ubatch 2048, 131072 context; a chart in the online version):
+Server prefill rose at every prompt length, most at 2k (tok/s, DSpark draft, ubatch 2048, 131072 context):
 
 | Prompt | Start of 2026-11-29 | Production 0b68a2797 | Change |
 | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ Two lessons generalize. An offline model of a speculative policy must use the me
 
 The fork is split so that a new model needs no edits to another model's code. The common layer must build and run every model on its own; an `arch/<name>` branch adds one model and only that model's files.
 
-The branch layers (a diagram in the online version):
+The branch layers:
 
 - upstream (ggml-org/llama.cpp)
   - `common`: generic kernels, backend APIs, scheduler, KV and state handling, server
