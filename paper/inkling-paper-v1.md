@@ -50,7 +50,14 @@ A change was kept only if an in-session comparison showed a gain, or a memory sa
 
 Server prefill rose 19-88% across prompt lengths over 2026-11-29 and 2026-11-30, on top of earlier kernel work that had already lifted it well above upstream speed. llama-bench pp2048 went from 2,227 tok/s for upstream at its best ubatch (512; 1,966 at 2048) to 13,095 tok/s on the production tree (12,609-13,282 over the ABBA runs; this tree summed the MoE slots in atomic order, see section 8).
 
-[Chart: INKLING-TUNING.md: the latest ABBA median per length (2k 396b3b37b, 8k and 45k 0b68a2797, 120k router check on 1ad6e0e89)]
+Server prefill rose at every prompt length, most at 2k (tok/s, DSpark draft, ubatch 2048, 131072 context; a chart in the online version):
+
+| Prompt | Start of 2026-11-29 | Production 0b68a2797 | Change |
+| --- | --- | --- | --- |
+| 2k | 5,200 | 9,773 | +88% |
+| 8k | 7,500 | 10,934 | +46% |
+| 45k | 8,600 | 10,478 | +22% |
+| 120k | 7,200 | 8,548 | +19% |
 
 The gain shrinks with length as attention at depth takes a larger share of each ubatch: each 1k tokens of depth adds 1.27 ms to a 2048-token ubatch (177 ms at depth 8k, 304 ms at 112k), about 158 TFLOPS on the 8 full-attention layers. Short prompts were held back by host-device waits and checkpoint copies, which the changes in section 6 removed.
 
@@ -119,7 +126,12 @@ Two lessons generalize. An offline model of a speculative policy must use the me
 
 The fork is split so that a new model needs no edits to another model's code. The common layer must build and run every model on its own; an `arch/<name>` branch adds one model and only that model's files.
 
-[Diagram: branch layers of the fork · 3 layers, 4 contact points]
+The branch layers (a diagram in the online version):
+
+- upstream (ggml-org/llama.cpp)
+  - `common`: generic kernels, backend APIs, scheduler, KV and state handling, server
+    - `arch/<name>`: one model's graph, kernels, fusions and options
+- contact points between `common` and an arch: the generated fusion table, arch options, model hooks, and graph opt-ins (inputs and numerical shortcuts)
 
 Five mechanisms keep model code out of the common layer:
 
