@@ -6,7 +6,7 @@ This file records what was adopted and, just as much, what was tried and dropped
 
 ## Fork layout
 
-Write-up: "Tuning a Hybrid MoE Model on a Single eGPU: Inkling 2 Mini in llama.cpp", DOI [10.5281/zenodo.24693931](https://doi.org/10.5281/zenodo.24693931); code at tag `inkling2-paper-v1` of github.com/ngc-shj/llama.cpp.
+Write-up: "Tuning a Hybrid MoE Model on a Single eGPU: Inkling 2 Mini in llama.cpp", DOI [10.5281/zenodo.24693930](https://doi.org/10.5281/zenodo.24693930) (all versions; v2 [10.5281/zenodo.24972001](https://doi.org/10.5281/zenodo.24972001) with code at tag `inkling2-paper-v2`, v1 [10.5281/zenodo.24693931](https://doi.org/10.5281/zenodo.24693931)); v1 code at tag `inkling2-paper-v1` of github.com/ngc-shj/llama.cpp.
 
 The fork is split into layers over upstream 36d818e16 (rules in `FORK.md` of the fork, checked by `scripts/check-common-layer.sh`):
 

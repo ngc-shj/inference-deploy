@@ -1,6 +1,6 @@
 # Inkling 2 Mini write-up
 
-"Tuning a Hybrid MoE Model on a Single eGPU: Inkling 2 Mini in llama.cpp", Zenodo [10.5281/zenodo.24693931](https://doi.org/10.5281/zenodo.24693931).
+"Tuning a Hybrid MoE Model on a Single eGPU: Inkling 2 Mini in llama.cpp", Zenodo [10.5281/zenodo.24693930](https://doi.org/10.5281/zenodo.24693930) (all versions; v1 [10.5281/zenodo.24693931](https://doi.org/10.5281/zenodo.24693931), 2026-12-01; v2 [10.5281/zenodo.24972001](https://doi.org/10.5281/zenodo.24972001), 2026-12-08).
 
 | file | what |
 |---|---|
