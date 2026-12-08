@@ -31,7 +31,7 @@ This paper reports what made the model fast in that setting, what did not, and h
 | Target model | Inkling 2 Mini, UD-Q4_K_XL, 16.4 GiB, weights as published |
 | Draft model | DSpark draft, Q8_0: 3 layers plus the target's LM head, cut to 40,960 of 200,058 vocabulary rows (v1: the full head) |
 | Server | llama-server, context 131072, one slot, ubatch 2048, draft n_max 3, backend sampling, token embeddings in pinned host memory, fixed-order MoE sum, `--cache-ram-min-tokens 1024` |
-| Production build | c6f30a179, measured as f1ee40935 before the cell-placement fix of section 8 (branch `inkling-v3`), whose goldens and 105k cache-reuse test `arch/inkling2` b07d7ee7e on `common` c1ff56177 reproduces; v1: 4daa09cf8 |
+| Production build | 5f5cfd5a4, measured as f1ee40935 before the fixes of sections 4 and 8 (branch `inkling-v3`), whose goldens and 105k cache-reuse test `arch/inkling2` 98911a6c0 on `common` 23a895aa5 reproduces; v1: 4daa09cf8 |
 | Baseline | upstream llama.cpp 36d818e16 |
 
 The workload is a chat server: long prompts (2k to 120k tokens) and multi-turn conversations that append a short reply each turn. Server prefill is measured on wikitext prompts of about 2k, 8k, 45k and 120k tokens. Generation uses three fixed prompts (a LocalMaxxing reasoning prompt, a hash-table explanation, a prime-number function) at 512 greedy tokens, and a 105k-token summary request for long context. The LocalMaxxing speed test is the external check.
@@ -51,7 +51,7 @@ A change was kept only if an in-session comparison showed a gain, or a memory sa
 
 ## 4 Results
 
-Generation got 1.3x faster between v1 and v2 at the same prompts, and prefill stayed where v1 left it. The table compares the two production builds in one session (2026-12-06, ABBA, a fresh server per arm, each with its own production options):
+Generation got 1.3x faster between v1 and v2 at the same prompts, and prefill stayed within 3% of v1, the price of a reproducible MoE sum. The table compares the two production builds in one session (2026-12-06, ABBA, a fresh server per arm, each with its own production options):
 
 | Production build | v1 (4daa09cf8) | v2 (f1ee40935) |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Generation got 1.3x faster between v1 and v2 at the same prompts, and prefill st
 | Prefill 45k / 120k (tok/s) | 9,979-10,072 / 8,258-8,327 | 9,522-9,568 / 7,948-7,961 |
 | VRAM in use (nvidia-smi) | 24,072 MiB | 23,364 MiB |
 
-Generation is 512 greedy tokens, two runs per prompt and arm. v1 runs with the full-vocabulary draft and the atomic MoE sum it was published with; that sum is why its acceptance counts, and so its tok/s, differ between runs of the same request (hash: 265/738 and 277/699 tokens accepted), while v2 repeats them exactly. It is also why v1's prefill is 4-5% faster at 45k and 120k. llama-bench pp2048 is 11,781-11,826 tok/s for v1 and 11,759-11,798 for v2 with the fixed-order sum; v1 reported 13,095 with the atomic sum and locked clocks.
+Generation is 512 greedy tokens, two runs per prompt and arm. v1 runs with the full-vocabulary draft and the atomic MoE sum it was published with; that sum is why its acceptance counts, and so its tok/s, differ between runs of the same request (hash: 265/738 and 277/699 tokens accepted), while v2 repeats them exactly. It also gives v1 most of its prefill lead at 45k and 120k: on the v2 code, the atomic sum adds 3.5% at 45k and 2.8% at 120k (2026-12-08, ABBA). The other 1% came from capturing each prefill graph in 8192-node chunks; a graph captured again before it was ever replayed now goes out in 512-node chunks, which brings 45k to 9,691-9,709 and 120k to 8,030-8,039 tok/s with generation unchanged. Summing the slots in order at the end of the down GEMM instead of in a separate kernel kept the output but ran 1% slower, and a fixed-point sum was no faster than that; what remains is the traffic of writing the slot rows and reading them back. llama-bench pp2048 is 11,781-11,826 tok/s for v1 and 11,759-11,798 for v2 with the fixed-order sum; v1 reported 13,095 with the atomic sum and locked clocks.
 
 Server prefill rose at every prompt length, most at 2k (tok/s, DSpark draft, ubatch 2048, 131072 context):
 
@@ -229,7 +229,7 @@ Upstream supports Inkling 2 Mini, so a fair comparison runs each build where it 
 | Common + arch/inkling2, v1 (4daa09cf8) | 2048 | 11,781-11,826 | 140-144 | 291-292 |
 | Common + arch/inkling2, v2 (production f1ee40935) | 2048 | 11,759-11,798 | 168-173 | 346-347 |
 
-Generation is one coding prompt, 200 greedy tokens, the full DSpark draft, server at 32k context, two runs per server and two servers per build in ABBA order; every build accepts 120 of about 236 drafted tokens, so the column compares speed at equal acceptance. The 4-token batch has the shape of a verify. Both arch rows use the fixed-order MoE sum (v1 reported 13,095 tok/s with the atomic sum). The v2 row was measured on the production tree; arch/inkling2 b07d7ee7e, the same code after the fixes of section 8, gives the same goldens and 105k results. The common row was measured on 4599b8442; the tagged `common` c1ff56177 adds the commits moved from the arch branch and the CUDA graph and cell-placement fixes of section 8, and was checked for identical output, not timed again.
+Generation is one coding prompt, 200 greedy tokens, the full DSpark draft, server at 32k context, two runs per server and two servers per build in ABBA order; every build accepts 120 of about 236 drafted tokens, so the column compares speed at equal acceptance. The 4-token batch has the shape of a verify. Both arch rows use the fixed-order MoE sum (v1 reported 13,095 tok/s with the atomic sum). The v2 row was measured on the production tree; arch/inkling2 98911a6c0, the same code after the fixes of section 8, gives the same goldens and 105k results. The common row was measured on 4599b8442; the tagged `common` 23a895aa5 adds the commits moved from the arch branch and the CUDA graph and cell-placement fixes of section 8 and the prefill graph chunks of section 4, and was checked for identical output, not timed again.
 
 Ratios here are taken between the midpoints of the ranges. The common layer alone, with upstream's numerics, is 1.29x as fast as its base in prefill, 1.24x in generation and 1.12x on the 4-token batch. The arch layer adds 4.5x prefill, 1.9x generation and 2.0x on the 4-token batch. Part of its prefill gain is memory: its graph changes cut the compute buffer at ubatch 2048 from 13.5 GB to 0.8 GB (32k context), which is what let the larger, faster ubatch fit when upstream could not. Against the latest upstream the lead is smaller but large: 2.7x prefill, 1.46x generation and 1.40x on the 4-token batch.
 
@@ -252,4 +252,4 @@ The practical result is a serving setup at 11.8k tok/s prefill (llama-bench) and
 
 ## Code
 
-The code is at [github.com/ngc-shj/llama.cpp](https://github.com/ngc-shj/llama.cpp), tag `inkling2-paper-v2`: branch `common` (c1ff56177, the generic layer over upstream 36d818e16) and `arch/inkling2` (b07d7ee7e, Inkling 2 Mini on top of it). Production runs branch `inkling-v3` (c6f30a179). Tag `inkling2-paper-v1` keeps the code of version 1, branch `inkling-exp2` the tuning history whose commit hashes version 1 cites, and `llama.cpp/INKLING-TUNING.md` of [github.com/ngc-shj/inference-deploy](https://github.com/ngc-shj/inference-deploy) (branch `docs/inkling-tuning`) logs every change since, adopted or dropped, with its measurement.
+The code is at [github.com/ngc-shj/llama.cpp](https://github.com/ngc-shj/llama.cpp), tag `inkling2-paper-v2`: branch `common` (23a895aa5, the generic layer over upstream 36d818e16) and `arch/inkling2` (98911a6c0, Inkling 2 Mini on top of it). Production runs branch `inkling-v3` (5f5cfd5a4). Tag `inkling2-paper-v1` keeps the code of version 1, branch `inkling-exp2` the tuning history whose commit hashes version 1 cites, and `llama.cpp/INKLING-TUNING.md` of [github.com/ngc-shj/inference-deploy](https://github.com/ngc-shj/inference-deploy) (branch `docs/inkling-tuning`) logs every change since, adopted or dropped, with its measurement.
