@@ -375,6 +375,10 @@ Dropped: the weighted slot sum in the down GEMM (the block that writes a token's
 
 ul9c: WSL hung four more times on 2026-12-07 during CUDA builds at -j 4 and -j 2 (three of them with nothing on the GPU), with the firmware CPU-limit events (Kernel-Processor-Power 37) rising from 16-32 a day to 80 and the ACPI zone at 83-92 C under load. With `processors=8` in `.wslconfig` and builds at -j 1 to -j 2 the later builds went through; one -j 2 build still hung after several minutes at 92 C.
 
+### 2026-12-09 (trial rebase onto upstream de96f03cd: the verify attention on upstream's tile kernel)
+
+On the trial port (arch ee9e03e70), the indexed bias of a verify sent to upstream's tile kernel (bias in F32) instead of the fork's mma kernel (mask + bias rounded to F16), switched in one build, same session. Verify step hash 11.76-11.85 -> 11.68-11.71 ms, prime 12.03-12.06 -> 11.82-11.84 ms, 105k step 17.3-17.6 -> 17.0-17.2 ms; KLD at ubatch 4 (cpu32) 0.002939 -> 0.002951 (+-0.00008), top-1 97.733% both; two golden runs alike, 105k cold 20 of 20 the same. Dropped: the three short goldens all change (lmx 93944df598d3, hash 5e83739e10a4, prime 306b4a6e7a48; lmx acceptance 336/525 -> 343/498, so the tok/s figures compare different work), and at 105k the cold run (0800141e) and the re-sends (edc14ce2) no longer agree: the same logical input gives another output through the cache path. A gain of 0.1-0.2 ms per step does not justify either. To reopen, make the tile path add and round the bias as the mma kernel does and match the baseline bytes, cold and re-sent, before timing it. Patch: `~/work/v2/fa-bias-tile-experiment.patch`.
+
 ### 2026-12-03 (the pass chains and the draft)
 
 | what | measured | why dropped |
