@@ -1,6 +1,6 @@
 """Send every task to one engine and save the raw responses.
 
-usage: python3 run.py flashnext|ds4 [task-id ...]
+usage: python3 run.py flashnext|ds4|qwen4 [task-id ...]
 """
 import json, sys, time, urllib.request
 from tasks import TASKS
@@ -8,6 +8,7 @@ from tasks import TASKS
 ENGINES = {
     "flashnext": dict(url="http://127.0.0.1:11234", think=lambda on: {"reasoning_effort": "medium"} if on else {}),
     "ds4": dict(url="http://127.0.0.1:8019", think=lambda on: {"think": on}),
+    "qwen4": dict(url="http://127.0.0.1:8080", think=lambda on: {"chat_template_kwargs": {"enable_thinking": on}}),
 }
 
 
@@ -39,7 +40,8 @@ def main():
         resp = post(eng["url"] + "/v1/chat/completions", body)
         wall = time.time() - t0
         msg = resp["choices"][0]["message"]
-        rec = dict(id=t["id"], model=model, wall=round(wall, 2),
+        # llama-server reports its -m path as the model id; keep the file name only
+        rec = dict(id=t["id"], model=model.rsplit("/", 1)[-1], wall=round(wall, 2),
                    finish=resp["choices"][0].get("finish_reason"), usage=resp.get("usage"),
                    content=msg.get("content") or "", reasoning=msg.get("reasoning_content") or msg.get("reasoning") or "")
         with open(out_path, "a") as f:
