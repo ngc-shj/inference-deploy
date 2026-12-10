@@ -4,7 +4,7 @@
   LaunchAgent for llama.cpp llama-server (Homebrew build, Metal) on macOS.
 
   install.sh substitutes the __UPPERCASE__ tokens (__PREFIX__, __WORKDIR__,
-  __LOGDIR__, and the __LLAMA_SERVER_ARGS__ line) and writes the result to
+  __LOGDIR__, and the __LLAMA_SERVER_ARGS__ and __LLAMA_SERVER_ENV__ lines) and writes the result to
   ~/Library/LaunchAgents/com.ggml.llama-server.plist. LLAMA_SERVER_ARGS from
   llama-server.env is expanded into the ProgramArguments array below, because
   launchd does NOT word-split env vars the way systemd's ExecStart does.
@@ -22,6 +22,12 @@
         <string>__PREFIX__/llama-server</string>
 __LLAMA_SERVER_ARGS__
     </array>
+
+    <!-- LLAMA_SERVER_ENV from llama-server.env, one key/string pair each. -->
+    <key>EnvironmentVariables</key>
+    <dict>
+__LLAMA_SERVER_ENV__
+    </dict>
 
     <key>WorkingDirectory</key>
     <string>__WORKDIR__</string>

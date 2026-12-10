@@ -18,6 +18,11 @@ set -euo pipefail
 
 # --- configuration ------------------------------------------------------------
 MODELDIR="${MODELDIR:-$HOME/models/qwen4-35b-a3b-uncensored}"
+# A llama-server build to run instead of Homebrew's (a directory holding it, e.g.
+# a fork installed with `cmake --install`); empty = Homebrew.
+LLAMA_BIN_DIR="${LLAMA_BIN_DIR:-}"
+# Template a missing env file is seeded from.
+ENV_EXAMPLE="${ENV_EXAMPLE:-llama-server.env.example}"
 TAILSCALE_SERVE_PORT="${TAILSCALE_SERVE_PORT:-}"   # empty = local-only
 
 # XDG Base Directory layout, split by file kind (each dir overridable via env):
@@ -43,14 +48,19 @@ die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 [[ $EUID -ne 0 ]] || die "run as your normal user, not root (a LaunchAgent runs per-user)"
 
 # --- 1. binary ----------------------------------------------------------------
-command -v brew >/dev/null || die "Homebrew not found; install it first (https://brew.sh)"
-if ! brew list --versions llama.cpp >/dev/null; then
-    say "Installing llama.cpp from Homebrew"
-    # Keep brew from deleting unrelated caches as a side effect of this install.
-    HOMEBREW_NO_INSTALL_CLEANUP=1 brew install llama.cpp
+if [[ -n "$LLAMA_BIN_DIR" ]]; then
+    PREFIX="$LLAMA_BIN_DIR"
+    [[ -x "$PREFIX/llama-server" ]] || die "$PREFIX/llama-server not found (LLAMA_BIN_DIR)"
+else
+    command -v brew >/dev/null || die "Homebrew not found; install it first (https://brew.sh)"
+    if ! brew list --versions llama.cpp >/dev/null; then
+        say "Installing llama.cpp from Homebrew"
+        # Keep brew from deleting unrelated caches as a side effect of this install.
+        HOMEBREW_NO_INSTALL_CLEANUP=1 brew install llama.cpp
+    fi
+    PREFIX="$(brew --prefix)/bin"
+    [[ -x "$PREFIX/llama-server" ]] || die "$PREFIX/llama-server not found after brew install"
 fi
-PREFIX="$(brew --prefix)/bin"
-[[ -x "$PREFIX/llama-server" ]] || die "$PREFIX/llama-server not found after brew install"
 
 # --- 2. directories -----------------------------------------------------------
 # Own-only (700): the config dir holds the API key, the logs hold prompts.
@@ -61,7 +71,7 @@ chmod 700 "$CONFDIR" "$LOGDIR"
 # --- 3. env file and API key --------------------------------------------------
 if [[ ! -f "$ENVFILE" ]]; then
     sed -e "s#__MODELDIR__#$MODELDIR#g" -e "s#__CONFDIR__#$CONFDIR#g" \
-        "$HERE/llama-server.env.example" > "$ENVFILE"
+        "$HERE/$ENV_EXAMPLE" > "$ENVFILE"
     say "Wrote $ENVFILE — review model path, context and port"
 else
     say "$ENVFILE already exists; leaving it untouched"
@@ -70,6 +80,14 @@ fi
 # shellcheck disable=SC1090
 source "$ENVFILE"
 [[ -n "${LLAMA_SERVER_ARGS:-}" ]] || die "LLAMA_SERVER_ARGS is empty in $ENVFILE"
+# Optional NAME=value pairs the server runs with (launchd passes no shell env).
+LLAMA_SERVER_ENV="${LLAMA_SERVER_ENV:-}"
+for kv in $LLAMA_SERVER_ENV; do
+    [[ "$kv" == [A-Za-z_]*=* ]] || die "LLAMA_SERVER_ENV entry '$kv' is not NAME=value in $ENVFILE"
+    case "${kv%%=*}" in
+        *_FILE|*_VOCAB|*_PATH) [[ -e "${kv#*=}" ]] || die "${kv%%=*} path '${kv#*=}' not found; fix $ENVFILE" ;;
+    esac
+done
 
 # The API key is opt-in: generate the file only when the env file asks for it.
 if [[ " $LLAMA_SERVER_ARGS " == *" --api-key-file $KEYFILE "* && ! -s "$KEYFILE" ]]; then
@@ -103,18 +121,28 @@ port="${port:-8080}"
 # Expand each whitespace-separated flag into its own <string> element, written
 # to a file and streamed in when the placeholder line is reached.
 args_file="$(mktemp)"
+env_file="$(mktemp)"
 tmp_plist="$(mktemp)"
-trap 'rm -f "${args_file:-}" "${tmp_plist:-}"' EXIT
+trap 'rm -f "${args_file:-}" "${env_file:-}" "${tmp_plist:-}"' EXIT
 xml_escape() { local v="${1//&/&amp;}"; v="${v//</&lt;}"; printf '%s' "${v//>/&gt;}"; }
 for tok in $LLAMA_SERVER_ARGS; do
     printf '        <string>%s</string>\n' "$(xml_escape "$tok")" >> "$args_file"
 done
+for kv in $LLAMA_SERVER_ENV; do
+    printf '        <key>%s</key>\n        <string>%s</string>\n' \
+        "$(xml_escape "${kv%%=*}")" "$(xml_escape "${kv#*=}")" >> "$env_file"
+done
 
 say "Rendering $PLIST"
-awk -v argsfile="$args_file" '
+awk -v argsfile="$args_file" -v envfile="$env_file" '
     /__LLAMA_SERVER_ARGS__/ {
         while ((getline line < argsfile) > 0) print line
         close(argsfile)
+        next
+    }
+    /__LLAMA_SERVER_ENV__/ {
+        while ((getline line < envfile) > 0) print line
+        close(envfile)
         next
     }
     { print }

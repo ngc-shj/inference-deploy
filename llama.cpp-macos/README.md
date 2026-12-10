@@ -34,6 +34,50 @@ server's ready line. With `TAILSCALE_SERVE_PORT` set it also runs
 | --- | --- | --- |
 | `MODELDIR` | `~/models/qwen4-35b-a3b-uncensored` | substituted into a newly seeded env file |
 | `TAILSCALE_SERVE_PORT` | empty | empty = local-only; a port (e.g. `8443`) publishes to the tailnet |
+| `LLAMA_BIN_DIR` | empty | directory of a `llama-server` to run instead of Homebrew's |
+| `ENV_EXAMPLE` | `llama-server.env.example` | template a missing env file is seeded from |
+
+Besides `LLAMA_SERVER_ARGS`, the env file can set `LLAMA_SERVER_ENV`: space-separated
+`NAME=value` pairs written into the agent's `EnvironmentVariables` (launchd passes
+no shell environment to the server).
+
+## z1mn: Qwen4-35B-A3B with MTP on the fork
+
+z1mn (M5 Max, 128 GB) serves `unsloth/Qwen4-35B-A3B-GGUF` UD-Q6_K_XL with its MTP
+layer, on the [ngc-shj/llama.cpp](https://github.com/ngc-shj/llama.cpp) fork (branch
+`arch/qwen4`): its verify rows are computed as the single-token decode does, so the
+greedy output is byte-identical to decoding without MTP. Settings and measurements
+are in [`llama-server.env.qwen4-mtp.example`](llama-server.env.qwen4-mtp.example).
+
+```bash
+# 1. model at a pinned revision (49.6 GB) and the draft vocabulary
+R=3260a77d6f04ad2a5b227b1915b6a1d148140fad
+D=~/models/qwen4-35b-a3b-gguf-3260a77; mkdir -p $D/UD-Q6_K_XL
+for f in Qwen4-35B-A3B-UD-Q6_K_XL-0000{1,2}-of-00002.gguf; do
+  curl -fL -C - --retry 10 -o $D/UD-Q6_K_XL/$f \
+    https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/$R/UD-Q6_K_XL/$f
+done
+curl -fL -o $D/draft-vocab-98560.txt \
+  https://huggingface.co/datasets/noguchis/Qwen4-35B-A3B-draft-vocab/resolve/fd28bf4b87f04b448e8c30aca7c3362ad6865caf/draft-vocab-98560.txt
+shasum -a 256 $D/UD-Q6_K_XL/*.gguf $D/draft-vocab-98560.txt
+# 106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33  ...-00001-of-00002.gguf
+# 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e  ...-00002-of-00002.gguf
+# fe7d0b3c32999e4dd238ac42c4f78838a61b1f9f20ac9351cbfb435d35126257  draft-vocab-98560.txt
+
+# 2. the fork at a pinned commit, installed to its own prefix
+git -C ~/src clone https://github.com/ngc-shj/llama.cpp llama.cpp-qwen4-prod
+cd ~/src/llama.cpp-qwen4-prod && git checkout --detach 8bbcd5ebd
+P=~/.local/opt/llama.cpp-qwen4-8bbcd5ebd
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+  -DCMAKE_INSTALL_RPATH=@loader_path/../lib -DCMAKE_INSTALL_PREFIX=$P
+cmake --build build -j 12 && cmake --install build
+
+# 3. agent
+cd <inference-deploy>/llama.cpp-macos && MODELDIR=$D ENV_EXAMPLE=llama-server.env.qwen4-mtp.example LLAMA_BIN_DIR=$P/bin ./install.sh
+```
+
+A resident server holds ~50 GB and the GPU: stop it (`launchctl bootout
+gui/$(id -u)/com.ggml.llama-server`) before benchmarking anything else on the Mac.
 
 ## Use
 
