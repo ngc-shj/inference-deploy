@@ -743,3 +743,67 @@ Prompts, tests, harness and raw responses:
 4–5x speed difference outweighs a few items of accuracy. V4.1 is the on-demand
 choice for one-shot work where correctness of explanation or code matters more
 than latency — started with the README command after stopping mlx-serve.
+
+## 2026-12-11 — Qwen4-35B-A3B vs Flash-Next on the same 49 tasks: twice the speed at half the memory, close on accuracy
+
+The resident model on this box changed from Flash-Next (mlx-serve, port 11234) to
+Qwen4-35B-A3B on the llama.cpp fork (`com.ggml.llama-server`, port 8080; see
+[../llama.cpp-macos/README.md](../llama.cpp-macos/README.md)) on 2026-12-10 for speed.
+This entry checks what that costs in accuracy, using the 2026-10-10 harness
+unchanged.
+
+Setup: Qwen4-35B-A3B unsloth UD-Q6_K_XL (48 GB, repo revision 3260a77d6), fork
+build `4d6888025` (branch `arch/qwen4`), the production server as installed:
+`-c 32768 -np 1 --spec-type draft-mtp --spec-draft-n-max 2 -bs`, draft vocabulary
+subset (it changes acceptance, not output). Thinking via
+`chat_template_kwargs.enable_thinking`. Same 49 prompts, temperature 0, one run,
+same `max_tokens` caps (2048, 6144 with thinking). Flash-Next figures are the
+2026-10-10 run. The six free-form and word-meaning answers were judged by a
+separate agent, shuffled and unlabelled, Qwen4 against Flash-Next only.
+
+| | Qwen4-35B-A3B | Flash-Next | V4.1 Flash Q2 *(ref)* |
+| --- | --- | --- | --- |
+| weights | **48 GB** | 98 GB | 80 GiB budget |
+| keigo | 6/8 | **8/8** | **8/8** |
+| Japanese | 6/7 | 6/7 | **7/7** |
+| reasoning, no thinking | 4/6 | 4/6 | **5/6** |
+| reasoning, thinking | 6/6 | 6/6 | 6/6 |
+| coding, no thinking (fully passed) | 5/8 | 5/8 | **7/8** |
+| coding, thinking (fully passed) | **7/8** | **7/8** | 6/8 |
+| original word meanings | 3/3 | 3/3 | 3/3 |
+| free-form, blind preference vs Flash-Next | **3/3** | 0/3 | — |
+| wall time, 49 prompts | **6.2 min** | 15.4 min | 69.7 min |
+| output rate over the whole run | **118.3 tok/s** | 47.2 tok/s | 9.0 tok/s |
+
+Machine-scored total: Qwen4 34/43, Flash-Next 36/43, V4.1 39/43.
+
+**Findings**
+
+- **The whole gap is two keigo items.** Qwen4 answered 「見られています」 for
+  「見ている」 (a weak passive-form honorific where 「ご覧になって」 is expected) and
+  「確認させていただきます」 for 「私が資料を見ます」 (it swapped the verb instead of
+  using 「拝見します」). Everywhere else the two tie group for group, but on
+  different items: Qwen4 got the weekday/day-count right without thinking
+  (Flash-Next did not) and missed the tribonacci count to an arithmetic slip
+  (Flash-Next got it). Both name 信濃川 as the largest basin.
+- **Shared failures are the hard ones.** The 20-step modular recurrence ran into
+  the 2048 cap without thinking for both; the sliding median failed without
+  thinking and ran into the 6144 cap with it, for both.
+- **The free-form set goes to Qwen4, with a caveat.** The judge preferred its
+  B-tree/LSM answer (Flash-Next again called B-tree space amplification "about
+  1x"), its summary (Flash-Next's claimed the fix solved a problem the passage
+  says it did not attribute), and its rate limiter: correct `Condition`-based
+  waiting, against Flash-Next's sleep under the lock that blocked a 10 ms caller
+  for 0.85 s. But Qwen4's answer hit the 2048-token cap mid-test-suite, and one
+  of its own tests contradicts its constructor. Of the word meanings, Flash-Next
+  was preferred on two (役不足, 確信犯) and one was a tie.
+- **Qwen4 code-switches.** Three answers carry a stray foreign word: "Nowadays"
+  in a Japanese sentence (役不足), 「发生时」 in the LSM answer, 「很小的」 in a code
+  comment. Flash-Next produced none in this set.
+- **Speed is the decisive difference**: 2.5x the whole-run output rate at half
+  the weights, which also leaves room for a second model on this 128 GB box.
+
+**Verdict**: **Qwen4 stays resident.** On accuracy it is level with Flash-Next
+except for honorific verb choice; on speed and memory it is well ahead. For
+keigo-sensitive Japanese output, prefer Flash-Next or V4.1 on demand, or review
+the honorifics.
