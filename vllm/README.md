@@ -27,7 +27,7 @@ systemd unit just runs a container via a small launch wrapper.
 ```bash
 ./install.sh                 # install unit + env template, prepare HF cache
 sudoedit /etc/vllm/vllm-server.env   # pin VLLM_IMAGE tag, set VLLM_MODEL
-sudo systemctl start vllm-server     # do NOT enable — this is on-demand (see below)
+sudo systemctl start vllm-server     # on demand; to make it resident, see below
 journalctl -u vllm-server -f         # watch image pull + model load
 ...
 sudo systemctl start llama-server    # done comparing — hand memory back to llama.cpp
@@ -40,20 +40,30 @@ idempotent and leaves an existing env file untouched.
 
 Override paths via env: `CONF=/etc/vllm STATE=/srv/vllm ./install.sh`.
 
-## ⚠️ On-demand only — do NOT `enable` this service
+## ⚠️ One engine enabled at a time
 
 The GB10 has **128GB of unified memory shared by GPU and CPU**, and the
-`llama.cpp` router already holds its 3-model resident set at up to **~93GB** (see
-[`../llama.cpp/README.md`](../llama.cpp/README.md)) — in practice the box sits at
-**~17GB free**. There is no room for vLLM to live alongside it. So vLLM here is
-**an on-demand engine for comparison/experiments, not a resident service**:
+`llama.cpp` router can hold its resident set at up to **~93GB** (see
+[`../llama.cpp/README.md`](../llama.cpp/README.md)). vLLM cannot live alongside
+it, so exactly one of the two is enabled:
 
-- **Never `systemctl enable vllm-server`.** Start it by hand when you want it,
-  stop it when done.
+- **On demand (default).** llama-server is enabled; start vLLM by hand for a
+  comparison and stop it when done.
+- **Resident.** vLLM is the box's server and llama-server is disabled. gx10 runs
+  this way since 2026-12-14 with Inkling 2 Mini on port 8080 (example in
+  `vllm-server.env.example`):
+
+  ```bash
+  sudo systemctl disable llama-server
+  sudo systemctl enable --now vllm-server
+  # back to llama.cpp:
+  sudo systemctl disable --now vllm-server && sudo systemctl enable --now llama-server
+  ```
+
+- **Never enable both**: at boot, whichever unit systemd reaches first wins.
 - The unit declares **`Conflicts=llama-server.service`**, so
   `systemctl start vllm-server` makes systemd **stop llama-server first**,
-  freeing the whole pool for vLLM. When finished, `systemctl start llama-server`
-  hands the memory back. The two never run resident together.
+  freeing the whole pool for vLLM, and starting llama-server stops vLLM.
 
 ```bash
 sudo systemctl start vllm-server     # stops llama-server, vLLM gets the pool
@@ -69,8 +79,10 @@ ever deliberately run both at once, drop it hard (`0.20`) or the box OOMs.
 
 > Note: `Conflicts=` is declared on the vLLM unit, so starting vLLM reliably
 > stops llama-server. The reverse (starting llama-server stops vLLM) also holds
-> because systemd treats Conflicts as mutual — but vLLM is the transient one, so
-> the normal flow is: start vLLM → experiment → start llama-server to restore.
+> because systemd treats Conflicts as mutual. In on-demand use the flow is:
+> start vLLM → experiment → start llama-server to restore. On a box where vLLM
+> is resident, starting llama-server by hand stops it until the next
+> `start vllm-server` or reboot.
 
 ## Design notes (the non-obvious bits)
 
