@@ -9,3 +9,6 @@
 
 # Built by ds4-macos/bench/gpurun.sh from memwatch.c.
 ds4-macos/bench/memwatch
+
+# Python bytecode from running eval/ scripts.
+__pycache__/
