@@ -144,7 +144,8 @@ spent the whole budget thinking and was scored as a fail.
 Since 2026-12-14 gx10 runs `vllm-server` (enabled) instead of `llama-server`
 (disabled), on the same `0.0.0.0:8080`, as model `inkling-2-mini`:
 `--gpu-memory-utilization 0.40 --max-model-len 131072 --max-num-seqs 2`, DSpark
-with 7 tokens, `HF_HUB_OFFLINE=1`. That holds 368k tokens of KV (2.8 requests
+with 7 tokens, `--enable-auto-tool-choice --tool-call-parser inkling` (clients
+send `tool_choice: auto`; without them vLLM answers 400), `HF_HUB_OFFLINE=1`. That holds 368k tokens of KV (2.8 requests
 at full length). To go back: `systemctl disable --now vllm-server && systemctl
 enable --now llama-server`; Qwen4 there needs fork build 40c48bc36 or later
 (earlier builds hit a CUDA illegal memory access when a decode crosses a QSA
