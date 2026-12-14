@@ -55,6 +55,7 @@ gx10's Python 3.15.
 | Box | Model | Server | Pass | Empty | Decode tok/s | Prefill tok/s | Wall s | s/pass |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | gx10 | **Inkling 2 Mini** official checkpoint + DSpark (7 tokens) | vLLM image `inkling-2-mini` (v0.1.dev25855+g7cb5dae22), `--gpu-memory-utilization 0.33 --max-model-len 49152` | **36/40** | 4 | 64.5 † | — | 4,055 | 113 |
+| gx10 | Inkling 2 Mini UD-Q4_K_XL + DSpark draft (same files as ul9c) | fork 40c48bc36, CUDA, `-c 49152 -ub 2048` | 33/40 | 6 | 61.2 | 1,064 | 5,052 | 153 |
 | ul9c | **Inkling 2 Mini UD-Q4_K_XL** + DSpark draft | fork d59ed98d4, CUDA, `-c 131072 -ub 2048` | **31/40** | 7 | **215.5** | **4,726** | **1,406** | **45** |
 | gx10 | Qwen4-35B-A3B UD-Q6_K_XL + MTP | fork 40c48bc36, CUDA, `-c 32768` | 28/40 | 4 | 95.1 | 1,360 | 2,763 | 99 |
 | gx10 | Qwen3.8-27B UD-Q4_K_XL + MTP, effort medium | fork 40c48bc36, CUDA, `-c 32768` | 28/40 | 6 | 20.4 | 692 | 16,792 | 600 |
@@ -79,7 +80,7 @@ Not completed:
 † vLLM returns no per-request timings. Its decode figure is completion tokens
 over the whole request time, prefill included, so it reads slightly low
 against the llama.cpp rows. The run shared gx10 with the production Qwen4
-server.
+server; the gx10 GGUF Inkling run shared it with the production vLLM server.
 
 The raw replies and timings are in `results-bench/<label>.jsonl`.
 
@@ -91,6 +92,7 @@ compare the problems each pair of models disagrees on, not the totals:
 | Against Inkling (ul9c GGUF) | Only the other model passed | Only Inkling passed | Two-sided sign test |
 | --- | --- | --- | --- |
 | Inkling vLLM gx10 | 6 | 1 | p ≈ 0.12 |
+| Inkling GGUF gx10 (same file) | 3 | 1 | p ≈ 0.62 |
 | Qwen4 gx10 | 2 | 5 | p ≈ 0.45 |
 | Qwen4 z1mn | 2 | 6 | p ≈ 0.29 |
 | Qwen3.8-27B gx10 | 2 | 5 | p ≈ 0.45 |
@@ -102,8 +104,15 @@ compare the problems each pair of models disagrees on, not the totals:
 
 - Inkling on vLLM is the only run that beats gx10 Qwen4 on its own: 9
   problems against 1 (p ≈ 0.02). Against the GGUF Inkling it leads 6 to 1,
-  which this sample cannot separate from noise, so whether Q4_K_XL costs
-  quality is open.
+  which this sample cannot separate from noise. The same GGUF on gx10 scored
+  33/40 and trails vLLM by 1 to 4 (p ≈ 0.38): whether Q4_K_XL costs quality
+  against the official NVFP4 checkpoint is still open, but at most it is a
+  few problems.
+- The same GGUF Inkling scores 31 on ul9c and 33 on gx10 (3 vs 1 disagreeing
+  problems), like the Qwen4 Metal-vs-CUDA pair below.
+- On gx10 both engines decode near the 273 GB/s ceiling: 61.2 tok/s for
+  llama.cpp, 64.5 † for vLLM. vLLM finished the 40 problems 20% sooner
+  (4,055 vs 5,052 s).
 - GGUF Inkling, Qwen4 on gx10 and z1mn, and Qwen3.8-27B form one group that this
   sample cannot rank. Qwen3.8 and gx10 Qwen4 split 4/4 on the problems they
   disagree on.
@@ -138,7 +147,7 @@ spent the whole budget thinking and was scored as a fail.
 | ul9c | **Inkling 2 Mini** | Highest score (31/40) and fastest by 2.3x. It fits the 22.9 GB budget. |
 | ul9c 16 GB | **Gemma 4 26B-A4B IQ4_XS** | 24/40 at 82.5 tok/s, the only family outside Inkling and Qwen4 that cleared the bar. Served by the same router (`device = CUDA1`, `--models-max 2`) as model `gemma-4-26b-a4b` since 2026-12-14. |
 | z1mn | **Qwen4-35B-A3B Q6 MTP** | In the top group at 27/40. Already in production. |
-| gx10 | **Inkling 2 Mini on vLLM** | 36/40 at 64.5 tok/s, beating Qwen4 (28/40, 95.1 tok/s) on 9 problems to 1. It also gives family diversity with z1mn. Qwen3.8-27B tied Qwen4 at 28/40 but decodes at 20 tok/s, a dense 27B on 273 GB/s. |
+| gx10 | **Inkling 2 Mini on vLLM** | 36/40 at 64.5 tok/s, beating Qwen4 (28/40, 95.1 tok/s) on 9 problems to 1. It also gives family diversity with z1mn. The same model as a GGUF under llama.cpp scored 33/40 at 61.2 tok/s and took 25% longer overall; it is not a reason to switch back. Qwen3.8-27B tied Qwen4 at 28/40 but decodes at 20 tok/s, a dense 27B on 273 GB/s. |
 | mrx33 | **Qwen4-35B-A3B Uncensored IQ2_XXS** (resident, unchanged) | 25/40, best of what runs there. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. |
 
 Since 2026-12-14 gx10 runs `vllm-server` (enabled) instead of `llama-server`
