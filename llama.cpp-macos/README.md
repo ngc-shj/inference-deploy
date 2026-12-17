@@ -8,6 +8,12 @@ The default config targets **mrx33** (M3 Pro, 18 GB) serving
 `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` at `IQ2_XXS` — a 21.5 GiB model on
 an 18 GB machine.
 
+**mrx33 no longer runs it (2026-12-17):** the agent was booted out and
+disabled with `launchctl disable gui/$(id -u)/com.ggml.llama-server`, and the
+model directory was deleted. To bring it back, download the model again, run
+`launchctl enable gui/$(id -u)/com.ggml.llama-server`, then `./install.sh`;
+`launchctl bootstrap` refuses a disabled service.
+
 ## Install
 
 ```bash

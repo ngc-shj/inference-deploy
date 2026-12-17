@@ -60,7 +60,7 @@ gx10's Python 3.15.
 | gx10 | Qwen4-35B-A3B UD-Q6_K_XL + MTP | fork 40c48bc36, CUDA, `-c 32768` | 28/40 | 4 | 95.1 | 1,360 | 2,763 | 99 |
 | gx10 | Qwen3.8-27B UD-Q4_K_XL + MTP, effort medium | fork 40c48bc36, CUDA, `-c 32768` | 28/40 | 6 | 20.4 | 692 | 16,792 | 600 |
 | z1mn | Qwen4-35B-A3B UD-Q6_K_XL + MTP | fork 4d6888025, Metal, `-c 32768` | 27/40 | 7 | 76.6 | 783 | 3,639 | 135 |
-| mrx33 | Qwen4-35B-A3B Uncensored IQ2_XXS (resident) | upstream 1579b0254 (brew), Metal, `-c 32768` | 25/40 | 10 | 32.4 | 371 | 12,308 | 492 |
+| mrx33 | Qwen4-35B-A3B Uncensored IQ2_XXS | upstream 1579b0254 (brew), Metal, `-c 32768` | 25/40 | 10 | 32.4 | 371 | 12,308 | 492 |
 | ul9c 16 GB | Gemma 4 26B-A4B UD-IQ4_XS | fork d59ed98d4, CUDA, `-c 32768` | 24/40 | 16 | 82.5 | 2,830 | 8,594 | 358 |
 | gx10 | Gemma 4 26B-A4B UD-Q6_K_XL | upstream 9d77fa172, CUDA, `-c 32768` | 21/40 | 19 | 43.4 | 1,606 | 17,706 | 843 |
 | mrx33 | gpt-oss-20b MXFP4, effort high | upstream 1579b0254 (brew), Metal, `-c 32768` | 11/40 | 29 | 39.3 | 463 | 24,688 | 2,244 |
@@ -148,7 +148,7 @@ spent the whole budget thinking and was scored as a fail.
 | ul9c 16 GB | **Gemma 4 26B-A4B IQ4_XS** | 24/40 at 82.5 tok/s, the only family outside Inkling and Qwen4 that cleared the bar. Served by the same router (`device = CUDA1`, `--models-max 2`) as model `gemma-4-26b-a4b` since 2026-12-14. |
 | z1mn | **Qwen4-35B-A3B Q6 MTP** | In the top group at 27/40. Already in production. |
 | gx10 | **Inkling 2 Mini on vLLM** | 36/40 at 64.5 tok/s, beating Qwen4 (28/40, 95.1 tok/s) on 9 problems to 1. It also gives family diversity with z1mn. The same model as a GGUF under llama.cpp scored 33/40 at 61.2 tok/s and took 25% longer overall; it is not a reason to switch back. Qwen3.8-27B tied Qwen4 at 28/40 but decodes at 20 tok/s, a dense 27B on 273 GB/s. |
-| mrx33 | **Qwen4-35B-A3B Uncensored IQ2_XXS** (resident, unchanged) | 25/40, best of what runs there. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. |
+| mrx33 | **None** (since 2026-12-17) | Qwen4-35B-A3B Uncensored IQ2_XXS scored 25/40, the best of what runs there, but was removed: the `llama-server` agent is disabled and the model deleted. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. |
 
 Since 2026-12-14 gx10 runs `vllm-server` (enabled) instead of `llama-server`
 (disabled), on the same `0.0.0.0:8080`, as model `inkling-2-mini`:
