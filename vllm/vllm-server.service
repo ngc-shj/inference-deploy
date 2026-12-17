@@ -18,11 +18,11 @@ Requires=docker.service
 
 # This box runs llama-server resident at up to ~93GB of the 128GB unified pool,
 # and ds4-server (DeepSeek V4 Flash) is ~86GB — none of the three can share the
-# pool. vLLM here is an ON-DEMAND comparison engine, not a resident service — do
-# NOT `enable` it. Conflicts= makes systemd stop the others when this starts (and
-# vice-versa), so they never fight for memory. `start vllm-server` frees the
-# pool; `start llama-server` hands it back. With the others stopped,
-# --gpu-memory-utilization can go high.
+# pool. Exactly one of them is enabled at a time: vLLM either runs on demand
+# beside an enabled llama-server, or is the resident engine with llama-server
+# disabled (gx10 since 2026-12-14). Never enable both: boot would start
+# whichever systemd reaches first. Conflicts= makes systemd stop the others when
+# this starts (and vice-versa), so they never fight for memory.
 Conflicts=llama-server.service ds4-server.service
 
 [Service]
