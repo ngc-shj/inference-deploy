@@ -30,9 +30,16 @@ not auto-evict).
 | [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro | Homebrew |
 
 **The resident engine on the 128 GB Mac is `mlx-serve`, which is not
-packaged here** — installed from Homebrew and driven by a hand-written
-`com.mlx-serve.flashnext` agent. It holds Qwen3.8-Flash-Next (~70 GB) at
-101–104 tok/s with vision, which is why the ds4 and vllm-mlx agents are `RunAtLoad=false`
+packaged here** — a tuned source build (commit `7d426060`) installed under
+`~/opt/mlx-serve-tuned/<commit>/`, with its own patched `libmlx` and
+`mlx.metallib` in `bin/lib/` so nothing resolves from the Homebrew Cellar, and
+driven by a hand-written `com.mlx-serve.flashnext` agent. The Homebrew build
+(26.12.4) stays installed as the rollback: the agent's plist is kept beside it
+as `com.mlx-serve.flashnext.plist.brew-26.12.4.bak`. It holds
+Qwen3.8-Flash-Next (~70 GB) with vision at 138 tok/s for 256 tokens and
+~100 tok/s for ~1500 tokens (`lmx speed-test`, `reasoning-v1`, 2026-12-22; the
+Homebrew build measured 137 and 89 back to back, within run-to-run spread),
+which is why the ds4 and vllm-mlx agents are `RunAtLoad=false`
 and started on demand. Its thinking control also differs from everything else in
 this repo: `chat_template_kwargs={"enable_thinking": …}` is ignored and a
 top-level `reasoning_effort` (`low`/`medium`/`xhigh`) is the only switch, with
