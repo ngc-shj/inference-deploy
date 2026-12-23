@@ -83,6 +83,15 @@ Not completed:
   after 5 problems (4 passed). Only BF16 weights are published, and they
   decoded at 27 tok/s with no speculative decoding, under the 30 tok/s floor.
   To be retried once a GGUF quant is available.
+- **Muse Glimmer 1.5 30B Magnitude IQ3_XXS + DFlash-2 (mrx33, upstream
+  8fc9d4a59, Metal, `-c 32768`, 2026-12-24).** Not run on LCB: a 700-token
+  probe decoded at 9.7 tok/s without the draft and at best 22.3 tok/s with it
+  (draft length 3 / 4 / 5 / 7 / 9 / 15: 17.3 / 18.8 / 20.7 / 22.3 / 13.5 /
+  14.4 tok/s), under the 30 tok/s floor, and prefill ran at 60 tok/s against
+  371 for Qwen4 IQ2_XXS. A dense 30B model is bound by GPU compute on the M3
+  Pro, not by bandwidth: longer drafts make the verify batch cost more than
+  the extra accepted tokens save. It loads, with about 14.7 GB wired against
+  the 14.3 GB working-set limit.
 
 † vLLM returns no per-request timings. Its decode figure is completion tokens
 over the whole request time, prefill included, so it reads slightly low
@@ -185,7 +194,7 @@ spent the whole budget thinking and was scored as a fail.
 | ul9c 16 GB | **Gemma 4 26B-A4B IQ4_XS** | 24/40 at 82.5 tok/s, the only family outside Inkling and Qwen4 that cleared the bar. Model `gemma-4-26b-a4b` since 2026-12-14. Since 2026-12-23 the router, moved to port 8081, sees only this card (`CUDA_VISIBLE_DEVICES` = its UUID, preset `device = CUDA0`); before that it shared the router with Inkling (`device = CUDA1`). |
 | z1mn | **Qwen4-35B-A3B Q6 MTP** | In the top group at 27/40. Already in production. |
 | gx10 | **Muse Glimmer 1.5 30B NVFP4 on vLLM** (since 2026-12-22) | 38/40 at 54.2 tok/s with no empty reply. It leads Inkling vLLM (36/40, 64.5 tok/s) 2 to 0, which this sample cannot separate, but it never ran to the 32k cap (Inkling did 4 times) and it adds a third family beside ul9c's Inkling and z1mn's Qwen4. Long-prompt prefill matches Inkling: 53 s for 106k tokens against 55 s for 116k. Magnitude's IQ3_XXS scored 39/40 but decodes slower under llama.cpp (50.2 against 66.5 tok/s median). Inkling 2 Mini on vLLM was the engine from 2026-12-14 to 12-22. |
-| mrx33 | **None** (since 2026-12-17) | Qwen4-35B-A3B Uncensored IQ2_XXS scored 25/40, the best of what runs there, but was removed: the `llama-server` agent is disabled and the model deleted. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. |
+| mrx33 | **None** (since 2026-12-17) | Qwen4-35B-A3B Uncensored IQ2_XXS scored 25/40, the best of what runs there, but was removed: the `llama-server` agent is disabled and the model deleted. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. Retests left it empty: Inkling 2 Mini UD-IQ3_XXS reached 20 tok/s (2026-12-23) and Muse Glimmer 1.5 IQ3_XXS 22 tok/s with 60 tok/s prefill (2026-12-24). Only an A3B-class MoE clears 30 tok/s there, and at 18 GB that means IQ2; the box is a client of ul9c and gx10 instead. |
 
 Since 2026-12-14 gx10 runs `vllm-server` (enabled) instead of `llama-server`
 (disabled), on the same `0.0.0.0:8080`. Since 2026-12-22 it serves model
