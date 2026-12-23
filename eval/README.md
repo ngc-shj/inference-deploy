@@ -205,8 +205,8 @@ Since 2026-12-23 ul9c runs two units: `llama-server@glimmer` (port 8080, model
 `../llama.cpp/llama-server-glimmer.env.example`) and the
 router `llama-server` (port 8081, Gemma only). WSL2 reaches the LAN only
 through the Windows `netsh interface portproxy` listeners, one per host
-address, and the "llama-server island" firewall rule, which cover 8080 alone:
-Gemma on 8081 is reachable from the box itself only. The previous state is kept as `/opt/llama.prev-d59ed98d4`
+address, and the "llama-server island" firewall rule; both cover 8080 and
+8081 (8081 added 2026-12-23). The previous state is kept as `/opt/llama.prev-d59ed98d4`
 and `/etc/llama/*.bak-20261223`.
 
 ## Caveats
