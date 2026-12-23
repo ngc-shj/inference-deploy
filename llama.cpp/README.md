@@ -13,6 +13,7 @@ service. Targeted at the GB10 (Grace Blackwell, sm_121) box but parameterized.
 | `/etc/llama/llama-server.env` | runtime flags (`$LLAMA_SERVER_ARGS`) |
 | `/etc/llama/models.ini` | per-model router presets (`--models-preset`) |
 | `/etc/systemd/system/llama-server.service` | the unit |
+| `/etc/systemd/system/llama-server@.service` | template for a second server: `llama-server@NAME` reads `/etc/llama/llama-server-NAME.env` |
 
 ## Install / upgrade
 
@@ -69,6 +70,14 @@ llama-server silently (fixed by #26623, recurrent state rollback).
   `nvidia-smi --query-gpu=index,name,uuid,pci.bus_id --format=csv` in
   `llama-server.env` (systemd exports every line of it), then confirm with
   `nvidia-smi` that the memory landed on the card you meant.
+- **A model tuned for one card gets a process that sees only that card.** On the
+  WSL2 dual-4090 box a decode step of Muse Glimmer was 0.18 ms slower (22.67
+  against 22.49 ms) when the second card was merely visible, `--device CUDA0` or
+  not: every CUDA launch cost about twice the host time. Router children inherit
+  the router's `CUDA_VISIBLE_DEVICES`, so such a model runs as its own instance,
+  `llama-server@NAME`, with its own env file, card and port (see
+  `llama-server-glimmer.env.example`); the router keeps the other card, and its
+  presets then address that card as `CUDA0`.
 - **Splitting layers over two cards trades decode for prefill — it is not a free
   win.** Measured on an RTX 4090 (24GB) + RTX 4090 Laptop (16GB) box with
   Qwen3.8-27B UD-Q4_K_XL, same build and flags, one card vs both:

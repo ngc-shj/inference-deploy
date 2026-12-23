@@ -54,6 +54,7 @@ gx10's Python 3.15.
 
 | Box | Model | Server | Pass | Empty | Decode tok/s | Prefill tok/s | Wall s | s/pass |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ul9c | **Muse Glimmer 1.5 30B** Meta INT4-Q4_K + DFlash-2 draft (INT4-Q4_K, 15 tokens), effort xhigh | upstream 8fc9d4a59, CUDA, `-c 49152` | **39/40** | 0 | 135.8 | 1,199 | 1,912 | 49 |
 | gx10 | Muse Glimmer 1.5 30B Magnitude IQ3_XXS + Meta DFlash-2 draft (Q4_K, 15 tokens), effort xhigh | upstream 8fc9d4a59, CUDA, `-c 49152` | **39/40** | 1 | 50.2 ‡ | 755 | 6,229 | 160 |
 | gx10 | **Muse Glimmer 1.5 30B** official NVFP4 checkpoint + DFlash-2 (15 tokens), effort xhigh (default) | vLLM image `muse-glimmer-15` (0.36.0rc1.dev494+g3f8ad8ccd), `--gpu-memory-utilization 0.40 --max-model-len 49152` | **38/40** | 0 | 54.2 † | — | 4,473 | 118 |
 | gx10 | **Inkling 2 Mini** official checkpoint + DSpark (7 tokens) | vLLM image `inkling-2-mini` (v0.1.dev25855+g7cb5dae22), `--gpu-memory-utilization 0.33 --max-model-len 49152` | **36/40** | 4 | 64.5 † | — | 4,055 | 113 |
@@ -103,6 +104,7 @@ compare the problems each pair of models disagrees on, not the totals:
 
 | Against Inkling (ul9c GGUF) | Only the other model passed | Only Inkling passed | Two-sided sign test |
 | --- | --- | --- | --- |
+| Muse Glimmer 1.5 Q4_K ul9c | 8 | 0 | p ≈ 0.008 |
 | Muse Glimmer 1.5 IQ3_XXS gx10 | 8 | 0 | p ≈ 0.008 |
 | Muse Glimmer 1.5 vLLM gx10 | 7 | 0 | p ≈ 0.02 |
 | Inkling vLLM gx10 | 6 | 1 | p ≈ 0.12 |
@@ -128,6 +130,15 @@ compare the problems each pair of models disagrees on, not the totals:
   per problem against 66.5, and 6,229 s wall against 4,473 s.
   Against Inkling vLLM it leads 3 to 0 (p ≈ 0.25); against gx10 Qwen4 12 to
   1 (p ≈ 0.003).
+- On ul9c's 4090, Meta's INT4-Q4_K (15.7 GB, 17.9 GB in VRAM with the
+  draft) also scores 39/40 with no empty reply; its one failure is abc338_f.
+  It decodes at 135.8 tok/s (158.8 median per problem) on upstream llama.cpp
+  with no tuning, against 215.5 for Inkling on the tuned fork, and finishes
+  in 1,912 s against 1,406 s. It leads that Inkling 8 to 0 (p ≈ 0.008), gx10
+  Qwen4 11 to 0, and differs from the two gx10 Glimmer runs on one or two
+  problems. The fork (d59ed98d4, based on upstream de96f03cd) lacks the
+  Glimmer 1.5 and DFlash-2 fixes upstream merged since, so this run used
+  upstream.
 - Inkling on vLLM beats gx10 Qwen4 on its own: 9
   problems against 1 (p ≈ 0.02). Against the GGUF Inkling it leads 6 to 1,
   which this sample cannot separate from noise. The same GGUF on gx10 scored
@@ -170,8 +181,8 @@ spent the whole budget thinking and was scored as a fail.
 
 | Box | Model | Basis |
 | --- | --- | --- |
-| ul9c | **Inkling 2 Mini** | Highest score (31/40) and fastest by 2.3x. It fits the 22.9 GB budget. |
-| ul9c 16 GB | **Gemma 4 26B-A4B IQ4_XS** | 24/40 at 82.5 tok/s, the only family outside Inkling and Qwen4 that cleared the bar. Served by the same router (`device = CUDA1`, `--models-max 2`) as model `gemma-4-26b-a4b` since 2026-12-14. |
+| ul9c | **Muse Glimmer 1.5 30B INT4-Q4_K + DFlash-2** (since 2026-12-23) | 39/40 on upstream, leading Inkling 8 to 0 (p ≈ 0.008). Runs tuned on fork common 92d1e7ad7 as its own instance `llama-server@glimmer` on port 8080, seeing only the 24 GB card: tree verification of 15 nodes (T 1.4), `-bs -lm none`, token embedding in VRAM, `-c 131072`, 19.9 GB peak. LCB on the fork build 0c9b9e074 (before the tree): 39/40 at 162.0 tok/s; the production build has not been run on LCB. Measurements in `../llama.cpp/GLIMMER-TUNING.md`. Inkling 2 Mini (31/40, 215.5 tok/s) was the model from 2026-12-14 to 12-23. |
+| ul9c 16 GB | **Gemma 4 26B-A4B IQ4_XS** | 24/40 at 82.5 tok/s, the only family outside Inkling and Qwen4 that cleared the bar. Model `gemma-4-26b-a4b` since 2026-12-14. Since 2026-12-23 the router, moved to port 8081, sees only this card (`CUDA_VISIBLE_DEVICES` = its UUID, preset `device = CUDA0`); before that it shared the router with Inkling (`device = CUDA1`). |
 | z1mn | **Qwen4-35B-A3B Q6 MTP** | In the top group at 27/40. Already in production. |
 | gx10 | **Muse Glimmer 1.5 30B NVFP4 on vLLM** (since 2026-12-22) | 38/40 at 54.2 tok/s with no empty reply. It leads Inkling vLLM (36/40, 64.5 tok/s) 2 to 0, which this sample cannot separate, but it never ran to the 32k cap (Inkling did 4 times) and it adds a third family beside ul9c's Inkling and z1mn's Qwen4. Long-prompt prefill matches Inkling: 53 s for 106k tokens against 55 s for 116k. Magnitude's IQ3_XXS scored 39/40 but decodes slower under llama.cpp (50.2 against 66.5 tok/s median). Inkling 2 Mini on vLLM was the engine from 2026-12-14 to 12-22. |
 | mrx33 | **None** (since 2026-12-17) | Qwen4-35B-A3B Uncensored IQ2_XXS scored 25/40, the best of what runs there, but was removed: the `llama-server` agent is disabled and the model deleted. gpt-oss-20b scored 11/40; Gemma IQ4_XS does not load. |
@@ -188,6 +199,15 @@ muse_glimmer` (clients send `tool_choice: auto`; without them vLLM answers
 --now vllm-server && systemctl enable --now llama-server`; Qwen4 there needs
 fork build 40c48bc36 or later (earlier builds hit a CUDA illegal memory access
 when a decode crosses a QSA pool bucket).
+
+Since 2026-12-23 ul9c runs two units: `llama-server@glimmer` (port 8080, model
+`muse-glimmer-1.5`, env `/etc/llama/llama-server-glimmer.env`, from
+`../llama.cpp/llama-server-glimmer.env.example`) and the
+router `llama-server` (port 8081, Gemma only). WSL2 reaches the LAN only
+through the Windows `netsh interface portproxy` listeners, one per host
+address, and the "llama-server island" firewall rule, which cover 8080 alone:
+Gemma on 8081 is reachable from the box itself only. The previous state is kept as `/opt/llama.prev-d59ed98d4`
+and `/etc/llama/*.bak-20261223`.
 
 ## Caveats
 
