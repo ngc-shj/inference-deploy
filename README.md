@@ -18,7 +18,7 @@ files). Each subdirectory has its own README with full install/upgrade steps.
 
 ### macOS / Apple Silicon (Metal)
 
-Three engines are also packaged as per-user **LaunchAgents** for Apple Silicon
+Four servers are also packaged as per-user **LaunchAgents** for Apple Silicon
 Macs — the Metal counterparts of the GB10 units. launchd has no `Conflicts=`, so
 each Mac is expected to run one engine at a time (the installers warn, they do
 not auto-evict).
@@ -28,6 +28,7 @@ not auto-evict).
 | [`ds4-macos/`](ds4-macos/) | DwarfStar `ds4-server` (`--metal`) | from source (`make`) |
 | [`vllm-mlx/`](vllm-mlx/) | vllm-mlx `serve` (OpenAI API, MLX backend) | pip (dedicated venv) |
 | [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro | Homebrew |
+| [`whisper.cpp-macos/`](whisper.cpp-macos/) | whisper.cpp `whisper-server` (speech-to-text, not an LLM), resident on the 18 GB M3 Pro | Homebrew |
 
 **The resident engine on the 128 GB Mac is `mlx-serve`, which is not
 packaged here** — a tuned source build (commit `7d426060`) installed under
