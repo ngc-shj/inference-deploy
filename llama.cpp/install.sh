@@ -103,6 +103,7 @@ sudo install -d -m 0755 -o "$SVC_USER" -g "$SVC_USER" \
 # --- 7. systemd unit + env ----------------------------------------------------
 say "Installing systemd unit and env template"
 sudo install -m 0644 "$HERE/llama-server.service" /etc/systemd/system/llama-server.service
+sudo install -m 0644 "$HERE/llama-server@.service" /etc/systemd/system/llama-server@.service
 sudo install -d -m 0755 /etc/llama
 if [[ ! -f /etc/llama/llama-server.env ]]; then
     sudo install -m 0644 "$HERE/llama-server.env.example" /etc/llama/llama-server.env
