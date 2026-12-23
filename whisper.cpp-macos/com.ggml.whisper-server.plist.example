@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent for whisper.cpp whisper-server (Homebrew build, Metal) on macOS.
+
+  install.sh substitutes the __UPPERCASE__ tokens and writes the result to
+  ~/Library/LaunchAgents/com.ggml.whisper-server.plist. WHISPER_SERVER_ARGS
+  from whisper-server.env is expanded into ProgramArguments, because launchd
+  does not word-split env vars.
+
+  A LaunchAgent, not a LaunchDaemon: Metal requires a logged-in GUI session.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ggml.whisper-server</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PREFIX__/whisper-server</string>
+__WHISPER_SERVER_ARGS__
+    </array>
+
+    <!-- The server writes transcoding temp files to its working directory. -->
+    <key>WorkingDirectory</key>
+    <string>__LOGDIR__</string>
+
+    <!-- Resident: starts at login and is restarted if it crashes. A clean
+         exit (bootout, SIGTERM) is left alone. KeepAlive implies RunAtLoad
+         anyway; it is set explicitly so the intent reads from the file. -->
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+
+    <key>StandardOutPath</key>
+    <string>__LOGDIR__/whisper-server.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>__LOGDIR__/whisper-server.err.log</string>
+
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
