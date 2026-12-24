@@ -714,7 +714,7 @@ Hashes, accepted counts and goldens identical in all four, 0 errors. Prefill mea
 
 Kernel launches with the draft (8,810-token prefill and the goldens, traced): 511,345 on both, 90 kernels, the count per kernel identical.
 
-Committed on common as 48dbcf50a (mask from positions in flash attention, with the test) and 6f68ab1eb (reserve); arch/glimmer rebased on it is aa2556225. Layer check over common: no errors; the notes from these two are the `LLAMA_DSPARK_ONE_GRAPH` line with its allow marker and one comment. Production value: `-c 425984`.
+Committed on common as 48dbcf50a (mask from positions in flash attention, with the test) and 6f68ab1eb (reserve); arch/glimmer rebased on it is aa2556225. Tagged `glimmer-context-v1` (https://github.com/ngc-shj/llama.cpp/tree/glimmer-context-v1). Layer check over common: no errors; the notes from these two are the `LLAMA_DSPARK_ONE_GRAPH` line with its allow marker and one comment. Production value: `-c 425984`.
 
 Separate candidates, not part of these commits:
 - three reallocations of the draft's block graph on short prompts (its KQ mask is reserved at the n_kv of the moment and grows with the padded n_kv of the draft), also on base;
