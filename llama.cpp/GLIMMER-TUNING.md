@@ -728,3 +728,22 @@ Separate candidates, not part of these commits:
 - Goldens on the running instance, the date pinned per request: `79aa31fe4898 | cd49d3094d89 | 4f7892203dc5`, before and after the long prompt.
 - 105k prompt: `81f082f3` cold and three re-sends (r97092).
 - lmx reasoning-v1 (1024 tokens) against the production instance, five runs: tokSOut 279.4 / 280.1 / 258.4 / 268.4 / 290.5, mean 275.4; TTFT 228.2 / 241.2 / 231.1 / 225.3 / 231.8 ms; prefill 1,831 / 1,725 / 1,805 / 1,859 / 1,807 tok/s; 0 server errors. (92d1e7ad7 in production: mean 287.4, 276.6-302.8; a13f2392e on the test port: mean 282.8, 269.7-292.3.) lmx follows the acceptance of its sampled output; the greedy `gen` on the same instance, twice: hash 157.1 / 157.2 / 157.4 / 157.6, prime 234.6 / 234.2 / 234.0 / 233.4, press 171.9 / 171.6 / 171.7 / 171.4 tok/s with 368/2103, 415/1404, 380/1920 accepted, as on 92d1e7ad7 (157.5 / 234.4 / 171.9).
+
+### lmx after the change of context (2026-12-24, aa2556225)
+
+The five runs above (mean 275.4) and five more on the same instance an hour later (269.6 / 283.8 / 289.0 / 275.2 / 282.0, mean 279.9; TTFT 223.8-239.3 ms) stayed below the 287.4 of 92d1e7ad7: ten runs, mean 277.6, median 279.8. The instance had served the 105k prompt and `gen` before them and held 23,522-23,628 MiB.
+
+Whether the context size costs anything: production stopped, the same binary and the arguments of production on the test port, `-c 131072` against `-c 425984`, one server each in the order below, five runs a server.
+
+| server | `-c` | tokSOut | mean | after load, MiB |
+|---|---|---|---|---|
+| 1 | 131072 | 296.5 / 292.4 / 301.8 / 289.4 / 289.7 | 294.0 | 19,434 |
+| 2 | 425984 | 312.7 / 301.9 / 291.6 / 284.2 / 293.4 | 296.8 | 23,180 |
+| 3 | 425984 | 297.5 / 299.2 / 273.9 / 282.9 / 291.8 | 289.1 | 23,180 |
+| 4 | 131072 | 281.9 / 258.5 / 287.8 / 287.4 / 278.7 | 278.9 | 19,434 |
+
+131072: mean 286.4, median 288.6, range 258.5-301.8. 425984: mean 292.9, median 292.5, range 273.9-312.7. TTFT 218.7-245.5 ms and prefill 1,719-1,913 tok/s on both, 0 errors. The context size costs nothing; the means fell through the series on both sides.
+
+Production started again, nothing else sent to it (20 requests in the log, the five runs of four): 283.8 / 298.3 / 292.6 / 291.2 / 283.6, mean 289.9, median 291.2; TTFT 223.5-226.8 ms; prefill 1,843-1,879 tok/s; 23,414 MiB. So the build and the context are as fast as before in lmx (92d1e7ad7: 287.4). Why the instance gave 277.6 earlier in the evening is not known; what differs is that it had processed long prompts. Not followed up.
+
+A run between the two (283.8-290.9 tok/s with a TTFT of 3.9-4.0 s) is void: two copies of the script were sending at once, each request waited for one of the other's.
