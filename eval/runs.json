@@ -1,0 +1,34 @@
+{
+  "baseline": "inkling2-mini-q4kxl-dspark-ul9c-think-on-lcb32k",
+  "results": [
+    {"box": "ul9c", "model": "Muse Glimmer 1.5 30B Meta INT4-Q4_K", "label": "muse-glimmer15-30b-meta-q4k-dflash15-ul9c-xhigh-lcb32k"},
+    {"box": "gx10", "model": "Muse Glimmer 1.5 30B Magnitude IQ3_XXS", "label": "muse-glimmer15-30b-magnitude-iq3xxs-dflash15-gx10-xhigh-lcb32k", "decode": "median"},
+    {"box": "gx10", "model": "Muse Glimmer 1.5 30B official NVFP4", "label": "muse-glimmer15-30b-nvfp4-dflash15-vllm-gx10-xhigh-lcb32k"},
+    {"box": "gx10", "model": "Inkling 2 Mini official checkpoint", "label": "inkling2-mini-vllm-dspark7-gx10-think-on-lcb32k"},
+    {"box": "gx10", "model": "Inkling 2 Mini UD-Q4_K_XL + DSpark draft (same files", "label": "inkling2-mini-q4kxl-dspark-gx10-llamacpp-think-on-lcb32k"},
+    {"box": "ul9c", "model": "Inkling 2 Mini UD-Q4_K_XL + DSpark draft", "label": "inkling2-mini-q4kxl-dspark-ul9c-think-on-lcb32k"},
+    {"box": "gx10", "model": "Qwen4-35B-A3B UD-Q6_K_XL + MTP", "label": "qwen4-q6-mtp-gx10-fix40c48-think-on-lcb32k"},
+    {"box": "gx10", "model": "Qwen3.8-27B UD-Q4_K_XL", "label": "qwen38-27b-q4kxl-mtp-gx10-think-on-lcb32k"},
+    {"box": "z1mn", "model": "Qwen4-35B-A3B UD-Q6_K_XL + MTP", "label": "qwen4-q6-mtp-think-on-lcb32k"},
+    {"box": "mrx33", "model": "Qwen4-35B-A3B Uncensored IQ2_XXS", "label": "qwen4-iq2xxs-uncensored-mrx33-think-on-lcb32k"},
+    {"box": "ul9c 16 GB", "model": "Gemma 4 26B-A4B UD-IQ4_XS", "label": "gemma4-26b-a4b-iq4xs-ul9c16g-think-on-lcb32k"},
+    {"box": "gx10", "model": "Gemma 4 26B-A4B UD-Q6_K_XL", "label": "gemma4-26b-a4b-q6kxl-gx10-think-on-lcb32k"},
+    {"box": "mrx33", "model": "gpt-oss-20b MXFP4", "label": "gpt-oss-20b-mxfp4-mrx33-effort-high-lcb32k"},
+    {"box": "gx10", "model": "gpt-oss-120b MXFP4", "label": "gpt-oss-120b-effort-high-lcb32k"}
+  ],
+  "sign_test": {
+    "Muse Glimmer 1.5 Q4_K ul9c": "muse-glimmer15-30b-meta-q4k-dflash15-ul9c-xhigh-lcb32k",
+    "Muse Glimmer 1.5 IQ3_XXS gx10": "muse-glimmer15-30b-magnitude-iq3xxs-dflash15-gx10-xhigh-lcb32k",
+    "Muse Glimmer 1.5 vLLM gx10": "muse-glimmer15-30b-nvfp4-dflash15-vllm-gx10-xhigh-lcb32k",
+    "Inkling vLLM gx10": "inkling2-mini-vllm-dspark7-gx10-think-on-lcb32k",
+    "Inkling GGUF gx10 (same file)": "inkling2-mini-q4kxl-dspark-gx10-llamacpp-think-on-lcb32k",
+    "Qwen4 gx10": "qwen4-q6-mtp-gx10-fix40c48-think-on-lcb32k",
+    "Qwen4 z1mn": "qwen4-q6-mtp-think-on-lcb32k",
+    "Qwen3.8-27B gx10": "qwen38-27b-q4kxl-mtp-gx10-think-on-lcb32k",
+    "Qwen4 IQ2_XXS mrx33": "qwen4-iq2xxs-uncensored-mrx33-think-on-lcb32k",
+    "Gemma 4 26B-A4B IQ4_XS": "gemma4-26b-a4b-iq4xs-ul9c16g-think-on-lcb32k",
+    "Gemma 4 26B-A4B Q6_K_XL": "gemma4-26b-a4b-q6kxl-gx10-think-on-lcb32k",
+    "gpt-oss-20b": "gpt-oss-20b-mxfp4-mrx33-effort-high-lcb32k",
+    "gpt-oss-120b": "gpt-oss-120b-effort-high-lcb32k"
+  }
+}
