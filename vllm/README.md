@@ -47,11 +47,9 @@ The GB10 has **128GB of unified memory shared by GPU and CPU**, and the
 [`../llama.cpp/README.md`](../llama.cpp/README.md)). vLLM cannot live alongside
 it, so exactly one of the two is enabled:
 
-- **On demand (default).** llama-server is enabled; start vLLM by hand for a
-  comparison and stop it when done.
-- **Resident.** vLLM is the box's server and llama-server is disabled. gx10 runs
-  this way since 2026-12-14 with Inkling 2 Mini on port 8080 (example in
-  `vllm-server.env.example`):
+- **Resident (gx10).** vLLM is the box's server and llama-server is disabled.
+  gx10 runs this way since 2026-12-14 (example in `vllm-server.env.example`;
+  model choice and measurements in [`../eval/README.md`](../eval/README.md)):
 
   ```bash
   sudo systemctl disable llama-server
