@@ -23,7 +23,7 @@ sudoedit /etc/ds4/ds4-server.env
 sudo systemctl start ds4-server   # ON-DEMAND — do NOT enable (see below)
 journalctl -u ds4-server -f
 ...
-sudo systemctl start llama-server # done — restore the llama.cpp router
+sudo systemctl start vllm-server  # done — restore gx10's resident engine
 ```
 
 Run as a normal user (NOT root); privileged steps call `sudo` themselves so the
@@ -38,8 +38,9 @@ one); it cannot share the 128GB unified memory with the llama.cpp router (~93GB
 resident) or a vLLM instance. The unit declares
 `Conflicts=llama-server.service vllm-server.service`, so
 `systemctl start ds4-server` evicts the other engines first and gives ds4 the
-pool; `systemctl start llama-server` hands it back. The three are mutually
-exclusive — run one at a time, and never `enable` ds4-server.
+pool; starting the resident engine again (`vllm-server` on gx10) hands it back.
+The three are mutually exclusive — run one at a time, and never `enable`
+ds4-server.
 
 The ds4 source is cloned from `REPO` (default
 `https://github.com/antirez/ds4.git`) into `SRC` when the checkout is absent; an
