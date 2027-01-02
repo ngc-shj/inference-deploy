@@ -20,12 +20,16 @@ service. Targeted at the GB10 (Grace Blackwell, sm_121) box but parameterized.
 ```bash
 ./install.sh                 # build (CUDA) -> /opt/llama -> create user -> install unit
 sudoedit /etc/llama/llama-server.env
-sudo systemctl enable --now llama-server
+sudo systemctl enable --now llama-server   # on gx10 only `start` it, see below
 journalctl -u llama-server -f
 ```
 
 Re-running `install.sh` rebuilds (ccache-less but incremental), reinstalls, and
 `daemon-reload`s. After a unit change, `sudo systemctl restart llama-server`.
+
+On gx10 `vllm-server` is the enabled engine. Never enable both: at boot,
+whichever unit systemd reaches first wins. To make llama.cpp the resident one,
+run `sudo systemctl disable vllm-server` first.
 
 The llama.cpp source is cloned from `REPO` (default
 `https://github.com/ggml-org/llama.cpp.git`) into `SRC` when the checkout is

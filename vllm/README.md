@@ -27,10 +27,11 @@ systemd unit just runs a container via a small launch wrapper.
 ```bash
 ./install.sh                 # install unit + env template, prepare HF cache
 sudoedit /etc/vllm/vllm-server.env   # pin VLLM_IMAGE tag, set VLLM_MODEL
-sudo systemctl start vllm-server     # on demand; to make it resident, see below
+sudo systemctl disable llama-server  # gx10: vLLM is the resident engine
+sudo systemctl enable --now vllm-server
 journalctl -u vllm-server -f         # watch image pull + model load
 ...
-sudo systemctl start llama-server    # done comparing — hand memory back to llama.cpp
+sudo systemctl start llama-server    # fallback: stops vLLM until the next start/reboot
 ```
 
 `install.sh` does no build — it installs the unit, writes the env template
@@ -47,11 +48,9 @@ The GB10 has **128GB of unified memory shared by GPU and CPU**, and the
 [`../llama.cpp/README.md`](../llama.cpp/README.md)). vLLM cannot live alongside
 it, so exactly one of the two is enabled:
 
-- **On demand (default).** llama-server is enabled; start vLLM by hand for a
-  comparison and stop it when done.
-- **Resident.** vLLM is the box's server and llama-server is disabled. gx10 runs
-  this way since 2026-12-14 with Inkling 2 Mini on port 8080 (example in
-  `vllm-server.env.example`):
+- **Resident (gx10).** vLLM is the box's server and llama-server is disabled.
+  gx10 runs this way since 2026-12-14 (example in `vllm-server.env.example`;
+  model choice and measurements in [`../eval/README.md`](../eval/README.md)):
 
   ```bash
   sudo systemctl disable llama-server
@@ -68,7 +67,8 @@ it, so exactly one of the two is enabled:
 ```bash
 sudo systemctl start vllm-server     # stops llama-server, vLLM gets the pool
 # ... compare ...
-sudo systemctl start llama-server    # stops vLLM, llama.cpp resident again
+sudo systemctl start llama-server    # stops vLLM; llama.cpp is not resident on gx10
+                                     # (resident again: enable --now vllm-server)
 nvidia-smi ; free -g                 # check the unified pool either way
 ```
 
@@ -115,7 +115,12 @@ ever deliberately run both at once, drop it hard (`0.20`) or the box OOMs.
   pre-quantized formats: FP8, AWQ, GPTQ, NVFP4). Point `VLLM_MODEL` at the HF
   handle; the GGUF files under `/var/lib/llama/models` are for llama.cpp only.
 
-## Current model
+## Models
+
+The resident model on gx10 is Muse Glimmer 1.5 30B NVFP4 + DFlash-2 (since
+2026-12-22; config in `vllm-server.env.example`, measurements in
+[`../eval/README.md`](../eval/README.md)). The rows below are the cross-engine
+comparison models, kept as examples.
 
 | Model | Format | Notes |
 | --- | --- | --- |

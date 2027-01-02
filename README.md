@@ -9,9 +9,9 @@ Three engines are packaged here; they share the one memory pool and are run
 
 | Dir | Engine | Role | Build |
 | --- | --- | --- | --- |
-| [`llama.cpp/`](llama.cpp/) | llama.cpp `llama-server` | **Resident** — the default, always-on router serving several GGUF models at once | from source (CUDA) |
+| [`llama.cpp/`](llama.cpp/) | llama.cpp `llama-server` | Fallback — the multi-model router; **disabled on gx10**, `start` it to swap vLLM out | from source (CUDA) |
 | [`ds4/`](ds4/) | DwarfStar `ds4-server` | On-demand — disk-KV-cache experiments | from source (`make`) |
-| [`vllm/`](vllm/) | vLLM (OpenAI API) | On-demand — comparison/benchmarking | container (`nvcr.io/nvidia/vllm` or `vllm/vllm-openai`) |
+| [`vllm/`](vllm/) | vLLM (OpenAI API) | **Resident on gx10** — `vllm-server` is the enabled, always-on engine | container (`nvcr.io/nvidia/vllm` or `vllm/vllm-openai`) |
 
 All three target the GB10 but are parameterized (`CUDA_ARCH`, `PREFIX`, env
 files). Each subdirectory has its own README with full install/upgrade steps.
@@ -27,8 +27,8 @@ not auto-evict).
 | --- | --- | --- |
 | [`ds4-macos/`](ds4-macos/) | DwarfStar `ds4-server` (`--metal`) | from source (`make`) |
 | [`vllm-mlx/`](vllm-mlx/) | vllm-mlx `serve` (OpenAI API, MLX backend) | pip (dedicated venv) |
-| [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, resident on an 18 GB M3 Pro | Homebrew |
-| [`whisper.cpp-macos/`](whisper.cpp-macos/) | whisper.cpp `whisper-server` (speech-to-text, not an LLM), resident on the 18 GB M3 Pro | Homebrew |
+| [`llama.cpp-macos/`](llama.cpp-macos/) | llama.cpp `llama-server`, on demand on an 18 GB M3 Pro (mrx33 runs whisper-server) | Homebrew |
+| [`whisper.cpp-macos/`](whisper.cpp-macos/) | whisper.cpp `whisper-server` (speech-to-text, not an LLM), the resident service on the 18 GB M3 Pro | Homebrew |
 
 **The resident engine on the 128 GB Mac is `mlx-serve`, which is not
 packaged here** — a tuned source build (commit `7d426060`) installed under
@@ -67,21 +67,24 @@ an on-demand vision model rather than a resident — see
 
 ## Mutual exclusion — run one engine at a time
 
-The 128 GB pool fits only one engine's working set at a time. The on-demand
-units declare `Conflicts=llama-server.service` (ds4 also conflicts with vllm),
+The 128 GB pool fits only one engine's working set at a time. The units
+declare `Conflicts=` (vllm-server conflicts with llama-server, ds4 with both),
 so systemd swaps engines for you — no manual stop needed:
 
 ```bash
-sudo systemctl start vllm-server     # stops llama-server, vLLM gets the pool
+sudo systemctl start llama-server    # stops vLLM, llama.cpp gets the pool
 # ... run the comparison ...
-sudo systemctl start llama-server    # stops vLLM, llama.cpp resident again
+sudo systemctl start vllm-server     # stops llama-server, vLLM resident again
 ```
 
-- **llama.cpp is the resident engine** — the only one you `enable` (starts on
-  boot). It runs in router mode and keeps multiple models loaded.
-- **ds4 and vLLM are on-demand** — `start` them for an experiment, never
-  `enable` them. Starting either evicts llama.cpp; starting llama.cpp evicts
-  them back.
+- **vLLM is the resident engine on gx10** — `vllm-server` is the only unit
+  `enable`d (starts on boot); `llama-server` is `disable`d and is the fallback.
+  Starting llama-server by hand stops vLLM until the next
+  `start vllm-server` or reboot. See [`vllm/README.md`](vllm/README.md).
+- **llama.cpp and ds4 are on demand** — `start` them for an experiment, never
+  `enable` them on gx10.
+- Which model and engine are in production, and the measurements behind that
+  choice, are in [`eval/README.md`](eval/README.md).
 
 ## Layout convention
 

@@ -132,5 +132,6 @@ Next (router mode — clients pick the model per request):
            $PREFIX/bin/llama-server -hf <repo>:<tag> -ngl 0   # Ctrl-C after "model loaded"
   2. Edit  /etc/llama/llama-server.env  and  /etc/llama/models.ini
   3. sudo systemctl enable --now llama-server
+     # not on gx10: vLLM is enabled there, so only 'start' it (see README.md)
   4. journalctl -u llama-server -f
 EOF

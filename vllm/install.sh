@@ -72,15 +72,17 @@ Image  : pulled on first start (set VLLM_IMAGE in the env file)
 Cache  : $CACHE  (bind-mounted as HF_HOME; weights land here)
 Config : $CONF/vllm-server.env
 
-NOTE: ON-DEMAND service — do NOT 'enable' it. This box runs llama-server
-      resident on the shared 128GB pool, leaving no room for both. The unit's
-      Conflicts=llama-server.service stops llama-server when vLLM starts and
-      lets it run high; 'start llama-server' hands memory back. See README.md.
+NOTE: On gx10 vLLM is the RESIDENT engine: 'enable' it and 'disable'
+      llama-server (the shared 128GB pool has no room for both). The unit's
+      Conflicts=llama-server.service stops llama-server when vLLM starts;
+      a manual 'start llama-server' stops vLLM until the next start/reboot.
+      See README.md.
 
 Next:
   1. Edit  $CONF/vllm-server.env   (pin VLLM_IMAGE tag, set VLLM_MODEL)
-  2. sudo systemctl start vllm-server   # stops llama-server; do NOT 'enable'
+  2. sudo systemctl disable llama-server         # if it is installed
+     sudo systemctl enable --now vllm-server
   3. journalctl -u vllm-server -f       # watch image pull + model load
   4. curl http://127.0.0.1:8000/v1/models
-  5. sudo systemctl start llama-server  # done — restore the llama.cpp router
+  5. sudo systemctl start llama-server  # fallback only — stops vLLM
 EOF
