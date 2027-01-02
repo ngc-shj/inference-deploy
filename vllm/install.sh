@@ -80,7 +80,8 @@ NOTE: On gx10 vLLM is the RESIDENT engine: 'enable' it and 'disable'
 
 Next:
   1. Edit  $CONF/vllm-server.env   (pin VLLM_IMAGE tag, set VLLM_MODEL)
-  2. sudo systemctl disable llama-server && sudo systemctl enable --now vllm-server
+  2. sudo systemctl disable llama-server         # if it is installed
+     sudo systemctl enable --now vllm-server
   3. journalctl -u vllm-server -f       # watch image pull + model load
   4. curl http://127.0.0.1:8000/v1/models
   5. sudo systemctl start llama-server  # fallback only — stops vLLM

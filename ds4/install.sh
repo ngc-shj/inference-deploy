@@ -144,6 +144,6 @@ State  : $STATE/models (GGUFs), $STATE/kv (kv-disk)
 
 Next:
   1. Edit  /etc/ds4/ds4-server.env   (set host/port/ctx; add --mtp to enable MTP)
-  2. sudo systemctl enable --now ds4-server
+  2. sudo systemctl start ds4-server   # ON-DEMAND — do NOT enable (see README.md)
   3. journalctl -u ds4-server -f
 EOF
